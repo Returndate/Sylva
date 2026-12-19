@@ -1,6 +1,6 @@
 # 松笺 Sylva
 
-自建的 DeepSeek 网页客户端：单文件前端 + Python 标准库服务端 + Mac 一键服务 App（内置 cloudflared）。界面尽量还原官方客户端的观感，账号数据完全隔离，会话/表情/头像/API Key 跟随账号跨设备同步。
+自建的 DeepSeek 网页客户端：单文件前端 + Python 标准库服务端 + Mac 一键服务 App（内置 cloudflared）。界面采用 **iOS 18 + Apple.com 风格**（系统侧栏、分组设置、大标题、单一 CTA 蓝），账号数据完全隔离，会话/表情/头像/API Key 跟随账号跨设备同步。
 
 - 前端：`index.html`（单文件）
 - 服务端：`server.py`（VER 2.5，纯 Python 标准库）
