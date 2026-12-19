@@ -1,0 +1,31 @@
+# 运行数据与凭据
+users.json
+users_data/
+files/
+chats.json
+chats.bak.json
+.sessions.json
+.sync_token
+mail.json
+profile.json
+dsh.json
+server.log
+srv.log
+console.log
+*.tmp
+
+# 本地缓存
+.sylva-bridge-cache*.json
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+node_modules/
+
+# 大体积二进制（cloudflared、Mac 整包）
+*.zip
+*.dmg
+cloudflared
+bclm
