@@ -14,7 +14,7 @@ from email.utils import formataddr
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote, quote
 
-VER = "2.6"
+VER = "2.8"
 BUILT = "2026-12-20"
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -1140,7 +1140,7 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         path = u.path
-        public = path in ("/", "/index.html", "/logo.png", "/favicon.ico", "/version", "/ping")
+        public = path in ("/", "/sylva.html", "/index.html", "/logo.png", "/favicon.ico", "/version", "/ping")
         if public:
             if not self.rate_only("static"):
                 return
@@ -1150,7 +1150,7 @@ class H(BaseHTTPRequestHandler):
                 return
 
         if path == "/":
-            path = "/index.html"
+            path = "/sylva.html"
         if path == "/version":
             return self.send(200, {"app": "deepseek-web", "ver": VER, "built": BUILT, "pid": os.getpid()})
         if path == "/ping":
@@ -1305,6 +1305,12 @@ class H(BaseHTTPRequestHandler):
         if posixpath.splitext(rel)[1].lower() not in SAFE_EXT:
             return self.send(404, {"error": "not found"})
         full = os.path.realpath(os.path.join(ROOT, rel))
+        # 新版叫 sylva.html，旧部署与新部署互相兜底
+        if rel in ("sylva.html", "index.html") and not os.path.isfile(full):
+            alt = "index.html" if rel == "sylva.html" else "sylva.html"
+            altfull = os.path.realpath(os.path.join(ROOT, alt))
+            if os.path.isfile(altfull):
+                full = altfull
         if not full.startswith(os.path.realpath(ROOT) + os.sep) or not os.path.isfile(full):
             return self.send(404, {"error": "not found"})
         ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"

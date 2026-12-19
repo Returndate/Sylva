@@ -1,5 +1,12 @@
 # 更新记录
 
+## v2.8（2026-12-20）
+
+- 前端文件改名为 `sylva.html`，根路径 `/` 指向它；服务端保留 `/index.html` 兜底，旧部署不受影响。
+- 更新器白名单加入 `sylva.html`，单文件内容猜测也改为 `sylva.html`；此前的 `index.html` 仍可更新。
+- 修复 Mac 更新失败 `_ssl.c:1108 handshake timed out`：GitHub 直连握手超时后，服务台会自动依次尝试 jsDelivr（cdn / fastly / gcore）和 ghproxy 镜像；单次尝试 20 秒，不再卡 90 秒直接失败。
+- 说明：这次更新包同时带 `sylva.html` 和 `index.html`（内容相同），因为旧服务台只认 `index.html`，先让这次更新能落地；新服务台生效后以后只认 `sylva.html` 即可。
+
 ## v2.7（2026-12-20）
 
 对照 DeepSeek 官方 API 文档后的修正：

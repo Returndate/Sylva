@@ -12,7 +12,7 @@ SUPPORT = (os.path.expanduser("~/Library/Application Support/DeepSeekServer") if
            else os.path.join(os.environ.get("TEMP", "/tmp"), "DeepSeekServer"))
 CFG = os.path.join(SUPPORT, "config.json")
 UI_PORT = int(os.environ.get("UI_PORT", "8899"))
-FILES = ("console.py", "dashboard.html", "server.py", "index.html", "logo.png", "bclm", "cloudflared", ".sync_token")
+FILES = ("console.py", "dashboard.html", "server.py", "sylva.html", "index.html", "logo.png", "bclm", "cloudflared", ".sync_token")
 BAK_DIR = os.path.join(SUPPORT, "_update_bak")
 MAX_DL = 60 * 1024 * 1024
 
@@ -429,18 +429,44 @@ def pick_names(url, tempfile_name):
     return "auto"
 
 
+def _mirrors(url):
+    """GitHub raw 在部分网络下会握手超时，自动尝试 jsDelivr 与反代镜像。"""
+    out = [url]
+    m = re.match(r"https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$", url)
+    if not m:
+        m = re.match(r"https?://github\.com/([^/]+)/([^/]+)/raw/([^/]+)/(.+)$", url)
+    if m:
+        owner, repo, ref, path = m.groups()
+        for host in ("cdn.jsdelivr.net", "fastly.jsdelivr.net", "gcore.jsdelivr.net"):
+            u = "https://%s/gh/%s/%s@%s/%s" % (host, owner, repo, ref, path)
+            if u not in out:
+                out.append(u)
+    for pre in ("https://ghproxy.net/", "https://gh-proxy.com/"):
+        u = pre + url
+        if u not in out:
+            out.append(u)
+    return out
+
+
 def download(url):
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError("只认 http/https 链接")
-    req = urllib.request.Request(url, headers={"User-Agent": "DeepSeekServer/update"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        data = r.read(MAX_DL + 1)
-    if len(data) > MAX_DL:
-        raise ValueError("文件超过 60MB")
-    return data
+    last = None
+    for try_url in _mirrors(url):
+        req = urllib.request.Request(try_url, headers={"User-Agent": "DeepSeekServer/update"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = r.read(MAX_DL + 1)
+        except Exception as e:
+            last = e
+            continue
+        if len(data) > MAX_DL:
+            raise ValueError("文件超过 60MB")
+        return data
+    raise ValueError("下载失败（原链接和镜像都连不上）：%s" % last)
 
 
-ALLOW = {"server.py", "index.html", "dashboard.html", "console.py", "logo.png"}
+ALLOW = {"server.py", "sylva.html", "index.html", "dashboard.html", "console.py", "logo.png"}
 
 
 def update_apply(url):
@@ -466,8 +492,8 @@ def update_apply(url):
             # 链接没有文件名时按内容猜：py 看语法、html 看开头
             text = data[:64].lstrip()
             if text.startswith(b"<!DOCTYPE") or text.startswith(b"<html") or text.startswith(b"<meta"):
-                base = "index.html"
-                skipped.append("猜成 index.html（链接没有文件名）")
+                base = "sylva.html"
+                skipped.append("猜成 sylva.html（链接没有文件名）")
             elif text.startswith(b"#!") or b"import " in data[:200] or b"def " in data[:200]:
                 base = "server.py"
                 skipped.append("猜成 server.py（链接没有文件名）")
@@ -476,7 +502,7 @@ def update_apply(url):
         items.append((base, data))
 
     if not items:
-        raise ValueError("链接里没有能更新的文件（只认 server.py / index.html / dashboard.html / console.py / logo.png）")
+        raise ValueError("链接里没有能更新的文件（只认 server.py / sylva.html / index.html / dashboard.html / console.py / logo.png）")
 
     # 先全部校验，再统一落盘，避免改一半
     staged = []
@@ -486,8 +512,8 @@ def update_apply(url):
                 ast.parse(blob.decode("utf-8"))
             except Exception as e:
                 raise ValueError("%s 语法不对：%s" % (name, e))
-        if name == "index.html" and len(blob) < 20000:
-            raise ValueError("index.html 看起来不完整（%d 字节）" % len(blob))
+        if name in ("sylva.html", "index.html") and len(blob) < 20000:
+            raise ValueError("%s 看起来不完整（%d 字节）" % (name, len(blob)))
         staged.append((name, blob))
 
     stamp = time.strftime("%Y%m%d-%H%M%S")

@@ -2,7 +2,7 @@
 
 自建的 DeepSeek 网页客户端：单文件前端 + Python 标准库服务端 + Mac 一键服务 App（内置 cloudflared）。界面采用 **iOS 18 + Apple.com 风格**（系统侧栏、分组设置、大标题、单一 CTA 蓝），账号数据完全隔离，会话/表情/头像/API Key 跟随账号跨设备同步。
 
-- 前端：`index.html`（单文件）
+- 前端：`sylva.html`（单文件；旧名 `index.html` 仍作为兼容兜底）
 - 服务端：`server.py`（VER 2.5，纯 Python 标准库）
 - DSH 桥接：`dsh-bridge/dsh-bridge.js`
 - 接口说明：`docs/DSH-AGENT-API.md`
@@ -63,4 +63,4 @@ ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSe
 - 用户名 + 邮箱 + 密码（+验证码）注册；用户名是身份，邮箱可用于登录。
 - 两个表情入口：上传收藏、上传表情组。
 - 合并同步（`/sync`）与 rev 自增；删除用墓碑压制。
-- 更新走 Mac 服务台「更新」框，支持 `server.py` / `index.html` / `dashboard.html` / `console.py` / `logo.png` 单文件替换。
+- 更新走 Mac 服务台「更新」框，支持 `server.py` / `sylva.html` / `index.html` / `dashboard.html` / `console.py` / `logo.png` 单文件替换；GitHub 链接握手失败会自动尝试 jsDelivr / 反代镜像。
