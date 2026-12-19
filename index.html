@@ -1640,10 +1640,10 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
 
         <div class="row">
           <div class="rl">
-            <div class="rt">现实同步</div>
-            <div class="rd">在提问中附带设备时间与位置</div>
+            <div class="rt">知道当前时间</div>
+            <div class="rd">把设备时间作为背景告诉模型；只有你问起时才回答，不会主动报时或催睡</div>
           </div>
-          <button class="sw" id="btn-rs" aria-pressed="false" title="现实同步"></button>
+          <button class="sw" id="btn-rs" aria-pressed="false" title="知道当前时间"></button>
         </div>
 
         <div class="row">
@@ -1883,20 +1883,21 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
 
       <section class="pane" data-pane="role">
         <h3>酒馆</h3>
-        <p class="sub">兼容 SillyTavern 的字段：角色卡、开场白、人称与采样参数，导入后即可使用；数据保存在本机。</p>
+        <p class="sub">不用懂参数：打开「角色扮演」，填个名字和一句话设定就能开始。角色卡、世界书和高级参数都在下面，想折腾时再用。</p>
+        <p class="sub" style="color:var(--ink-2)">最快三步：打开「角色扮演」→ 在「快速开始」填名字和一句话 → 点「用内置角色开聊」。其他都不用管。</p>
 
         <div class="card">
           <div class="row" style="padding-top:0">
             <div class="rl">
               <div class="rt">角色扮演</div>
-              <div class="rd">请求携带角色设定与近期历史，回复以角色名显示</div>
+              <div class="rd">让回复保持角色身份；打开后用下面的内置角色或导入角色卡</div>
             </div>
             <div class="btns"><button class="btn-s" id="btnRpToggle">关闭</button></div>
           </div>
           <div class="row">
             <div class="rl">
               <div class="rt">角色卡</div>
-              <div class="rd">支持 SillyTavern PNG 角色卡与 v2 JSON，自动解析 PNG 内的 chara 字段</div>
+              <div class="rd">已经有角色卡就导入（PNG 或 JSON）；没有的话直接用下面的内置角色</div>
             </div>
             <div class="btns">
               <button class="btn-s" id="btnCardImport">导入角色卡</button>
@@ -1905,8 +1906,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           </div>
           <div class="row">
             <div class="rl">
-              <div class="rt">内置角色</div>
-              <div class="rd">也可只填名称与一句话设定，无需导入角色卡</div>
+              <div class="rt">快速开始（一句话角色）</div>
+              <div class="rd">只填名字和一句话设定，不用导入任何文件</div>
             </div>
             <div style="width:100%;padding-top:8px">
               <input class="txt" id="biName" style="width:100%" placeholder="名字，例如：阿雾">
@@ -1945,8 +1946,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         <div class="card">
           <div class="row" style="padding-top:0">
             <div class="rl">
-              <div class="rt">系统提示</div>
-              <div class="rd">置于系统提示开头，用于设定语气与边界</div>
+              <div class="rt">对话要求</div>
+              <div class="rd">写你希望角色怎么回，例如：回复短一点，多写动作和环境，不要替我做决定</div>
             </div>
             <div style="width:100%;padding-top:8px">
               <textarea class="rpta" id="rpSys" style="min-height:60px" placeholder="例如：回复短一点，多用动作和环境描写，不要替用户说话。"></textarea>
@@ -1960,8 +1961,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         <div class="card">
           <div class="row" style="padding-top:0">
             <div class="rl">
-              <div class="rt">世界书</div>
-              <div class="rd">支持 SillyTavern World Info JSON（key / keysecondary / constant / order / depth），也可用下方简写</div>
+              <div class="rt">设定集（世界书）</div>
+              <div class="rd">只有当对话里出现关键词时才把对应设定发给模型；可导入角色配套的 JSON，也可在下面手写几行</div>
             </div>
             <div class="btns">
               <button class="btn-s" id="btnWiImport">导入世界书</button>
@@ -1982,11 +1983,12 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           </div>
         </div>
 
-        <div class="card">
-          <div class="row" style="padding-top:0">
+        <details class="card lgmore" style="padding-top:14px">
+          <summary style="font-size:14px;font-weight:500;color:var(--ink);padding-bottom:8px">时间、地点与作息（高级，一般不用动）</summary>
+          <div class="row">
             <div class="rl">
-              <div class="rt">现实同步</div>
-              <div class="rd">向角色提供时间、位置与作息，每 5 分钟刷新一次</div>
+              <div class="rt">让角色知道现实时间</div>
+              <div class="rd">只是背景信息，不会主动报时；地点和作息可以不填</div>
             </div>
             <div class="btns"><button class="btn-s" id="btnRsToggle">关闭</button></div>
           </div>
@@ -2017,42 +2019,70 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
             <div class="btns"><button class="btn-s" id="btnRsNotify">开通知</button></div>
           </div>
           <div class="rd" id="rsLast" style="padding:6px 0 0">还没有提醒过</div>
-        </div>
-        <div class="card">
-          <div class="row" style="padding-top:0">
-            <div class="rl"><div class="rt">温度</div><div class="rd">越高越放得开；角色扮演 1.4–1.5，普通对话 1.2 就够</div></div>
+        </details>
+        <details class="card lgmore" style="padding-top:14px">
+          <summary style="font-size:14px;font-weight:500;color:var(--ink);padding-bottom:8px">高级参数（一般不用动）</summary>
+          <div class="row">
+            <div class="rl"><div class="rt">自由发挥</div><div class="rd">越高越有想象力，越低越稳定；1.2–1.3 适合大多数角色</div></div>
             <div class="num">
               <input type="range" class="rng" id="rngTemp" min="0" max="2" step="0.05" value="1.45">
               <span class="rngval" id="vTemp">1.45</span>
             </div>
           </div>
           <div class="row">
-            <div class="rl"><div class="rt">Top P</div><div class="rd">官方建议温度或 Top P 只调一个，默认 1.0 别动</div></div>
+            <div class="rl"><div class="rt">用词范围</div><div class="rd">保持 1.0 就好，不用和上面的数值一起调</div></div>
             <div class="num">
               <input type="range" class="rng" id="rngTopP" min="0.1" max="1" step="0.01" value="1">
               <span class="rngval" id="vTopP">1.00</span>
             </div>
           </div>
           <div class="row">
-            <div class="rl"><div class="rt">单次回复上限</div><div class="rd">单条回复的最大长度（max_tokens），一场戏 1200 够用</div></div>
+            <div class="rl"><div class="rt">单次回复最长</div><div class="rd">一次最多写多少字；日常聊天 1200 够用</div></div>
             <div class="num">
               <input type="range" class="rng" id="rngMaxTok" min="128" max="4096" step="64" value="1200">
               <span class="rngval" id="vMaxTok">1200</span>
             </div>
           </div>
           <div class="row">
-            <div class="rl"><div class="rt">带上多少条历史</div><div class="rd">随请求发送的历史条数</div></div>
+            <div class="rl"><div class="rt">记住多少条对话</div><div class="rd">每次带多少条最近对话；越多越连贯，也越费词元</div></div>
             <div class="num">
               <input type="range" class="rng" id="rngHist" min="4" max="40" step="2" value="16">
               <span class="rngval" id="vHist">16</span>
             </div>
           </div>
-        </div>
+        </details>
       </section>
 
       <section class="pane" data-pane="model">
         <h3>模型</h3>
         <p class="sub">填入 DeepSeek API Key 即可开始对话；用别家模型时在下面添加。</p>
+
+        <div class="card">
+          <div class="row" style="padding-top:0">
+            <div class="rl">
+              <div class="rt">回答风格</div>
+              <div class="rd">点一个最接近你想要的，之后所有对话都按它来；不用懂参数。选「网页版默认」最接近官方网页版</div>
+            </div>
+          </div>
+          <div class="themes" id="tunePresets" style="flex-wrap:wrap;border-bottom:0;padding:10px 0 4px"></div>
+          <div class="row" style="display:block">
+            <div class="rl">
+              <div class="rt">自由发挥程度</div>
+              <div class="rd" id="tuneTempNote">越高越有想象力，越低越稳；拿不准就保持预设数值</div>
+            </div>
+            <div class="num" style="margin-top:8px">
+              <input type="range" class="rng" id="tuneTemp" min="0" max="1.6" step="0.05" value="1.2">
+              <span class="rngval" id="vTuneTemp">1.20</span>
+            </div>
+          </div>
+          <div class="row" style="display:block">
+            <div class="rl"><div class="rt">补充要求（可选）</div><div class="rd">想到什么写什么，会追加到所有对话</div></div>
+            <textarea class="rpta" id="tuneExtra" placeholder="例如：回答别太长，别用列表，像朋友聊天；不确定就直接说不确定。"></textarea>
+            <div class="btns" style="justify-content:flex-end;margin-top:8px">
+              <button class="btn-s" id="btnTuneSave">保存补充要求</button>
+            </div>
+          </div>
+        </div>
 
         <div class="card prov">
           <span class="pn">DeepSeek API Key</span>
@@ -2072,6 +2102,14 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       <section class="pane" data-pane="emoji">
         <h3>表情包</h3>
         <p class="sub">系统表情可直接用 Win + . 或 ⌘ + Ctrl + 空格 输入；这里管理图片收藏和表情组。</p>
+
+        <div class="row" style="padding-top:0">
+          <div class="rl">
+            <div class="rt">模型用表情的规则</div>
+            <div class="rd">自动：合适才用；经常用：更活泼；偶尔用：很少带；关闭：回复里不再出现表情标签</div>
+          </div>
+          <button class="sel" data-pick="stickerRule"><span>自动</span><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+        </div>
 
         <div class="st-own-head">
           <span>我的收藏 <span id="stCount" style="color:var(--ink-3);font-size:11.5px"></span></span>
@@ -2166,7 +2204,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     rp:{ temp:1.1, topP:0.95, maxTok:800, hist:16 },
     thinkLevel:"high", providers:[], rpSys:"", wi:[],
     rs:{ on:false, place:"", sleep:"23:30", wake:"07:30", notify:true, places:[], lastRemind:"" },
-    stickers:[], packs:[],
+    stickers:[], packs:[], stickerRule:"自动",
+    tune:{ preset:"web", temp:1.2, extra:"" },
     write:{ on:false, temp:1.5, maxTok:0, hist:40 },
     sync:{ url:"", token:"", auto:false, last:"" },
     profileT:0
@@ -2267,6 +2306,11 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       if (PICK_OPTS.perm.indexOf(settings.perm) < 0) settings.perm = "允许保存";
       if (PICK_OPTS.lang.indexOf(settings.lang) < 0) settings.lang = "简体中文";
       if (PICK_OPTS.linkOpen.indexOf(settings.linkOpen) < 0) settings.linkOpen = "新窗口打开";
+      if (!settings.tune || typeof settings.tune !== "object") settings.tune = { preset:"web", temp:1.2, extra:"" };
+      if (typeof settings.tune.preset !== "string") settings.tune.preset = "web";
+      if (typeof settings.tune.temp !== "number") settings.tune.temp = 1.2;
+      if (typeof settings.tune.extra !== "string") settings.tune.extra = "";
+      if (PICK_OPTS.stickerRule.indexOf(settings.stickerRule) < 0) settings.stickerRule = "自动";
       var TLV = ["off", "low", "high", "max"];
       /* 自动同步默认开启，旧配置在此一次性升级 */
       if (!localStorage.getItem("ds_sync_auto_v2")){
@@ -2742,10 +2786,15 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     return hit;
   }
   function stickerPrompt(){
+    var rule = settings.stickerRule || "自动";
+    if (rule === "关闭") return "";
     var tags = stickerTags().slice(0, 30);
     if (!tags.length) return "";
-    return "你这边有表情图可用，标签是：" + tags.join("、") +
+    var base = "你这边有表情图可用，标签是：" + tags.join("、") +
       "。想表达情绪时可以单独回一个 [标签]（一次最多一个，只能用上面列出的），客户端会把它变成表情图片发给用户；不要在标签前后解释它，也不要自己描述图片内容。";
+    if (rule === "经常用") base += " 气氛轻松、调侃、安慰的时候可以经常用表情，但不要每句都配。";
+    else if (rule === "偶尔用") base += " 表情只是点缀，整段对话里偶尔用一次即可，不要连续使用。";
+    return base;
   }
   function imgURL(src){
     var s = String(src || "");
@@ -2753,6 +2802,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     return s.replace(/"/g, "%22").replace(/'/g, "%27").replace(/</g, "%3C").replace(/>/g, "%3E");
   }
   function richHTML(text){
+    if ((settings.stickerRule || "自动") === "关闭") return "";
     var s = String(text || "");
     var re = /\[([^\[\]\n]{1,10})\]/g, last = 0, parts = [], m, found = false;
     while ((m = re.exec(s))){
@@ -3480,8 +3530,74 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     lang:["简体中文","English"],
     linkOpen:["新窗口打开","应用内侧栏"],
     queue:["排队发送","打断当前","阻止发送"],
-    perf:["简洁","详细"]
+    perf:["简洁","详细"],
+    stickerRule:["自动","经常用","偶尔用","关闭"]
   };
+  /* 回答风格预设：用户只选名字，不需要理解温度等参数 */
+  var TUNE_PRESETS = {
+    web:      { name:"网页版默认", desc:"自然均衡，接近官方网页版", prompt:"", temp:1.2 },
+    brief:    { name:"简短直接", desc:"先给结论，少客套", prompt:"默认用简洁自然的中文回答。先给结论，能一句说清就不写三句；不堆客套话，不复述问题。", temp:0.9 },
+    full:     { name:"详细讲透", desc:"条理清晰，补例子", prompt:"回答尽量完整、条理清晰；必要时分点说明并补充例子；不要省略推理的关键步骤。", temp:1.1 },
+    creative: { name:"脑洞写作", desc:"更有画面和想象力", prompt:"在保持连贯的前提下更有想象力，描写具体，避免空泛套话。", temp:1.35 },
+    code:     { name:"编程搭子", desc:"先给代码，再解释", prompt:"优先给出可运行的代码和简明解释；代码块标注语言；不确定的地方直接说明。", temp:0.7 },
+    custom:   { name:"自定义", desc:"在下面写自己的要求", prompt:"", temp:1.2 }
+  };
+  function tuneCfg(){
+    if (!settings.tune || typeof settings.tune !== "object") settings.tune = { preset:"web", temp:1.2, extra:"" };
+    if (typeof settings.tune.preset !== "string") settings.tune.preset = "web";
+    if (typeof settings.tune.temp !== "number") settings.tune.temp = 1.2;
+    if (typeof settings.tune.extra !== "string") settings.tune.extra = "";
+    return settings.tune;
+  }
+  function tunePrompt(){
+    var c = tuneCfg();
+    var p = TUNE_PRESETS[c.preset] || TUNE_PRESETS.web;
+    var out = p.prompt || "";
+    if (c.extra) out += (out ? "\n" : "") + c.extra;
+    return out;
+  }
+  function tuneTemp(){
+    var t = Number(tuneCfg().temp);
+    if (!isFinite(t)) t = 1.2;
+    return Math.max(0, Math.min(2, t));
+  }
+  function renderTune(){
+    var wrap = document.getElementById("tunePresets");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var cur = tuneCfg().preset;
+    Object.keys(TUNE_PRESETS).forEach(function(k){
+      var p = TUNE_PRESETS[k];
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "th" + (k === cur ? " on" : "");
+      b.style.cssText = "height:66px;min-width:104px;gap:3px;padding:8px 6px";
+      var nm = document.createElement("span");
+      nm.style.cssText = "font-size:13px;font-weight:500;color:var(--ink)";
+      nm.textContent = p.name;
+      var ds = document.createElement("span");
+      ds.style.cssText = "font-size:11px;line-height:1.3;color:var(--ink-3);text-align:center";
+      ds.textContent = p.desc;
+      b.appendChild(nm); b.appendChild(ds);
+      b.addEventListener("click", function(){
+        var c = tuneCfg();
+        c.preset = k; c.temp = p.temp;
+        saveSettings();
+        renderTune(); paintTuneInputs();
+        toast("已切换回答风格：" + p.name);
+      });
+      wrap.appendChild(b);
+    });
+  }
+  function paintTuneInputs(){
+    var c = tuneCfg();
+    var r = document.getElementById("tuneTemp");
+    if (r && document.activeElement !== r) r.value = String(c.temp);
+    var v = document.getElementById("vTuneTemp");
+    if (v) v.textContent = Number(c.temp).toFixed(2);
+    var ta = document.getElementById("tuneExtra");
+    if (ta && document.activeElement !== ta) ta.value = c.extra || "";
+  }
 /* ===== i18n ===== */
 
   var EN = false;
@@ -3616,6 +3732,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     renderOwnGrid();
     syncCustomUI();
     renderProvList();
+    try { renderTune(); paintTuneInputs(); } catch(e){}
   }
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-pick]"), function(b){
@@ -5880,7 +5997,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       } else {
         var plain = rsBlockPlain(apiText);
         var sp = stickerPrompt();
-        var sysTxt = [writeOn() ? WRITE_SYS : "", plain, sp].filter(Boolean).join("\n\n");
+        var tuneTxt = writeOn() ? "" : tunePrompt();
+        var sysTxt = [writeOn() ? WRITE_SYS : "", plain, tuneTxt, sp].filter(Boolean).join("\n\n");
         msgs = [];
         if (sysTxt) msgs.push({ role:"system", content:sysTxt });
         msgs = msgs.concat(plainHistory(s, payload.regenOf));
@@ -5890,8 +6008,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           params = { temperature:(typeof wc.temp === "number" ? wc.temp : 1.5) };
           if (wc.maxTok && wc.maxTok > 0) params.max_tokens = wc.maxTok;
         } else {
-          /* 普通对话温度取 1.2，官方建议 1.3，略低更稳定 */
-          params = { temperature:1.2 };
+          /* 普通对话温度来自「回答风格」预设，默认网页版 1.2 */
+          params = { temperature:tuneTemp() };
         }
       }
       function run(list){
@@ -7489,6 +7607,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       else before.push(e);
     });
     if (settings.rpSys) parts.push(settings.rpSys.trim());
+    var tp = tunePrompt();
+    if (tp) parts.push(tp);
     var rb = rsBlock();
     if (rb) parts.push(rb);
     var spm = stickerPrompt();
@@ -7793,6 +7913,23 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
 
   setLabel(); loadModels(); renderSidebar(); renderThread(); renderKeyState(); renderEmoji(); renderOwnGrid(); applyAccountUI();
   renderCards(); syncRpUI();
+  try { renderTune(); paintTuneInputs(); } catch(e){}
+  (function initTuneUI(){
+    var r = document.getElementById("tuneTemp");
+    if (r) r.addEventListener("input", function(){
+      var c = tuneCfg();
+      c.temp = Math.max(0, Math.min(1.6, parseFloat(this.value) || 0));
+      var v = document.getElementById("vTuneTemp");
+      if (v) v.textContent = Number(c.temp).toFixed(2);
+      saveSettings();
+    });
+    var save = document.getElementById("btnTuneSave");
+    if (save) save.addEventListener("click", function(){
+      var ta = document.getElementById("tuneExtra");
+      tuneCfg().extra = ta ? String(ta.value || "").trim() : "";
+      saveSettings(); toast("补充要求已保存");
+    });
+  })();
   paintKeyRem(); paintStats(); syncBal();
   /* 词元与余额自动刷新：不用手动刷新页面或重复点查询 */
   setInterval(function(){ scheduleStats(); }, 1500);
