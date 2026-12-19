@@ -221,7 +221,9 @@ class Server(object):
                 os.replace(logf, logf + ".old")
         except Exception:
             pass
-        env = dict(os.environ, PORT=str(port), PYTHONUNBUFFERED="1")
+        # Mac 端默认同时监听局域网（0.0.0.0）；只想本机用可在 config.json 里写 "host": "127.0.0.1"
+        env = dict(os.environ, PORT=str(port), PYTHONUNBUFFERED="1",
+                   HOST=str(cfg.get("host") or "0.0.0.0"))
         mt = mem_total()
         if mt and mt < 4 * 1024 ** 3:
             env["DS_LOWMEM"] = "1"
