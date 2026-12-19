@@ -2449,6 +2449,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     try { localStorage.setItem(KEY_SESS, JSON.stringify(state.data)); }
     catch(e){ storageWarn(); }
     if (typeof syncTouch === "function") syncTouch();
+    try { if (typeof scheduleStats === "function") scheduleStats(); } catch(e){}
   }
 
   function nextTitle(){
@@ -3554,7 +3555,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     "思考程度":"Thinking","高":"High","中":"Medium","低":"Low","关闭":"Off",
     "深度思考":"Deep think","上传文件":"Attach","表情":"Stickers",
     "用户名":"User name",
-    "缓存命中":"Cache hit","余额":"Balance","上限 25 万":"25K limit","下一条起压缩":"Compacts next turn","约 {n} 条后压缩":"~{n} more before compact",
+    "缓存命中":"Cache hit","余额":"Balance","词元":"tokens","上限 25 万":"25K limit","下一条起压缩":"Compacts next turn","约 {n} 条后压缩":"~{n} more before compact",
     "探索永无止境":"Into the unknown","预览版":"Preview","想说些什么":"Ask anything","会话列表":"Chats","暂无会话":"No chats yet"
   };
 
@@ -5731,6 +5732,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   function replyTo(payload, s){
     var myReq = {};
     REQ = myReq;
+    LIVE_TEXT = ""; LIVE_SID = s ? s.id : "";
+    scheduleStats();
     var useThink = state.think && !payload.img;
     var now = Date.now();
     var ai = nodeAI({ think:useThink, avatar:aiAvatarFor(s), ts:now });
@@ -5834,6 +5837,9 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         busy = false; sync();
         if (!opts.stop) drainQueue();
       }
+      LIVE_TEXT = ""; LIVE_SID = "";
+      paintStats();
+      setTimeout(function(){ try { syncBal(); } catch(e){} }, 1500);
     }
 
     var apiText = payload.text;
@@ -5891,6 +5897,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       function run(list){
         streamChat(list, params, function(delta){
           acc += delta;
+          LIVE_TEXT = acc; scheduleStats();
           ai.content.innerHTML = md(acc);
           scrollBottom();
         }, function(err){
@@ -5900,7 +5907,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
               ai.content.innerHTML = md(acc);
               finish(acc, { stop:true });
             }
-            else { ai.content.innerHTML = '<p class="stopnote">已停止生成</p>'; }
+            else { ai.content.innerHTML = '<p class="stopnote">已停止生成</p>'; LIVE_TEXT = ""; paintStats(); }
             if (REQ === myReq){ busy = false; CUR_ABORT = null; sync(); }
             scrollBottom(true);
             return;
@@ -5914,6 +5921,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           }
           if (err && !acc){
             if (timer) clearInterval(timer);
+            LIVE_TEXT = ""; paintStats();
             ai.content.innerHTML = '<p class="errline">请求失败：' + esc(err) + '</p>';
             if (REQ === myReq){
               busy = false; CUR_ABORT = null; sync();
@@ -5924,7 +5932,16 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           }
           scrollBottom(true);
           finish(acc, err ? { stop:true } : {});
-        }, onReason);
+        }, onReason, function(usage){
+          if (!usage || !s) return;
+          var u = s.usage || (s.usage = { prompt:0, completion:0, hit:0, miss:0, requests:0 });
+          u.prompt += Number(usage.prompt_tokens) || 0;
+          u.completion += Number(usage.completion_tokens) || 0;
+          u.hit += Number(usage.prompt_cache_hit_tokens) || 0;
+          u.miss += Number(usage.prompt_cache_miss_tokens) || 0;
+          u.requests += 1;
+          saveData(); scheduleStats();
+        });
       }
       if (state.web && !rpActive(s)){
         ai.think.classList.remove("off");
@@ -5956,8 +5973,21 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
 
 
   var COMP_AT = 250000, COMP_KEEP = 50000, BAL_TXT = "", CACHE = null;
-  function syncBal(){
+  var LIVE_TEXT = "", LIVE_SID = "", STATS_TIMER = 0, LAST_BAL = 0;
+  function fmtTok(n){
+    n = Math.max(0, Math.round(Number(n) || 0));
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    return String(n);
+  }
+  function scheduleStats(){
+    if (STATS_TIMER) return;
+    STATS_TIMER = setTimeout(function(){ STATS_TIMER = 0; try { paintStats(); } catch(e){} }, 250);
+  }
+  function syncBal(force){
     if (!state.key) return;
+    if (!force && Date.now() - LAST_BAL < 15000) return;
+    LAST_BAL = Date.now();
     var askKey2 = state.key;
     fetch("https://api.deepseek.com/user/balance", { headers:{ "Authorization":"Bearer " + askKey2 } })
       .then(function(r){ if (!r.ok) throw 0; return r.json(); })
@@ -5967,6 +5997,9 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         if (!infos.length) return;
         BAL_TXT = (infos[0].currency === "CNY" ? "¥" : "$") + infos[0].total_balance;
         paintStats();
+        var numEl = document.getElementById("balanceNum"), noteEl = document.getElementById("balanceNote");
+        if (numEl) numEl.textContent = BAL_TXT;
+        if (noteEl) noteEl.textContent = "自动更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12:false });
       }).catch(function(){});
   }
   function estTok(str){
@@ -5981,16 +6014,28 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   }
   function paintStats(){
     if (!document.getElementById("statline")) return;
+    var s = activeSession();
     var c = document.getElementById("stCache");
-    c.innerHTML = "<i>◍</i>" + esc(tr("缓存命中")) + " " + (CACHE && CACHE.total ? Math.round(CACHE.hit / CACHE.total * 100) + "%" : "—");
+    var hit = 0, hitTotal = 0;
+    if (s && s.usage && ((Number(s.usage.hit) || 0) + (Number(s.usage.miss) || 0)) > 0){
+      hit = Number(s.usage.hit) || 0; hitTotal = hit + (Number(s.usage.miss) || 0);
+    }
+    else if (CACHE && CACHE.total){ hit = CACHE.hit; hitTotal = CACHE.total; }
+    c.innerHTML = "<i>◍</i>" + esc(tr("缓存命中")) + " " + (hitTotal ? Math.round(hit / hitTotal * 100) + "%" : "—");
     document.getElementById("stBal").innerHTML = "<i>◎</i>" + esc(tr("余额")) + " " + esc(BAL_TXT || "—");
-    var s = activeSession(), used = s ? sessTok(s) : 0, left = COMP_AT - used;
-    var cnt = (s && s.msgs.length) || 0, per = cnt ? Math.max(26, used / cnt) : 140;
+    var used = s ? sessTok(s) : 0;
+    var streaming = !!(s && LIVE_TEXT && LIVE_SID === s.id);
+    if (streaming) used += estTok(LIVE_TEXT) + 4;
+    var left = COMP_AT - used;
+    var cnt = ((s && s.msgs.length) || 0) + (streaming ? 1 : 0), per = cnt ? Math.max(26, used / cnt) : 140;
     var el = document.getElementById("stComp"), n = Math.floor(left / per);
-    if (!cnt) el.innerHTML = "<i>▤</i>" + esc(tr("上限 25 万"));
-    else if (left <= 0) el.innerHTML = "<i>▤</i>" + esc(tr("下一条起压缩"));
-    else el.innerHTML = "<i>▤</i>" + tr("约 {n} 条后压缩").replace("{n}", String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
-    document.getElementById("statline").title = "当前约 " + used + " tokens；到 " + COMP_AT + " 自动压到最近 " + COMP_KEEP;
+    var tokTxt = fmtTok(used) + " " + tr("词元");
+    if (!cnt) el.innerHTML = "<i>▤</i>" + esc(tokTxt) + " · " + esc(tr("上限 25 万"));
+    else if (left <= 0) el.innerHTML = "<i>▤</i>" + esc(tokTxt) + " · " + esc(tr("下一条起压缩"));
+    else el.innerHTML = "<i>▤</i>" + esc(tokTxt) + " · " + tr("约 {n} 条后压缩").replace("{n}", String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
+    var tip = "当前约 " + used + " tokens；到 " + COMP_AT + " 自动压到最近 " + COMP_KEEP;
+    if (s && s.usage) tip += "；本会话累计 prompt " + (s.usage.prompt || 0) + " / completion " + (s.usage.completion || 0) + " / 缓存命中 " + (s.usage.hit || 0);
+    document.getElementById("statline").title = tip;
   }
   function compactSession(s){
     if (!s || !s.msgs.length) return false;
@@ -6015,7 +6060,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     return true;
   }
 
-  function streamChat(messages, params, onDelta, onDone, onReason){
+  function streamChat(messages, params, onDelta, onDone, onReason, onUsage){
     var rd = route();
     if (!rd.key) { onDone("没有可用的 API Key"); return; }
     var body = {
@@ -6066,7 +6111,9 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         if (j.usage){
           var hit = Number(j.usage.prompt_cache_hit_tokens) || 0;
           var mis = Number(j.usage.prompt_cache_miss_tokens) || 0;
-          if (hit + mis > 0){ CACHE = { hit:hit, total:hit + mis }; paintStats(); }
+          if (hit + mis > 0){ CACHE = { hit:hit, total:hit + mis }; }
+          if (onUsage) onUsage(j.usage);
+          paintStats();
         }
       } catch(e){}
     }
@@ -7747,6 +7794,10 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   setLabel(); loadModels(); renderSidebar(); renderThread(); renderKeyState(); renderEmoji(); renderOwnGrid(); applyAccountUI();
   renderCards(); syncRpUI();
   paintKeyRem(); paintStats(); syncBal();
+  /* 词元与余额自动刷新：不用手动刷新页面或重复点查询 */
+  setInterval(function(){ scheduleStats(); }, 1500);
+  setInterval(function(){ if (!document.hidden && state.key) syncBal(); }, 60000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden && state.key) syncBal(); });
   if (/[?&]lang=en\b/.test(location.search)) settings.lang = "English";
   applyLang(settings.lang);
   grow();
