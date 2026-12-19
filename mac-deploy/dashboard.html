@@ -185,6 +185,30 @@ html[data-theme="light"] .btn.danger{border-color:rgba(194,47,44,.28)}
     </section>
 
     <section class="card">
+      <h2>缓存与内存 <span class="tag" id="memTag">—</span></h2>
+      <p class="note">服务端常驻内存与可清理的项目。内存超过软上限会自动清缓存，超过硬上限会退出并由控制台自动拉起。</p>
+      <div class="kv"><span class="k">内存占用 RSS</span><span class="v mono" id="mRss">—</span><span class="sp"></span><span class="v" id="mThreads" style="color:var(--ink-3);font-size:11.5px"></span></div>
+      <div class="kv"><span class="k">活跃连接</span><span class="v" id="mConn">—</span></div>
+      <div class="kv"><span class="k">运行缓存</span><span class="v" id="mCaches">—</span></div>
+      <div class="kv"><span class="k">临时文件</span><span class="v" id="mTemp">—</span></div>
+      <div class="kv"><span class="k">回收站</span><span class="v" id="mTrash">—</span><span class="sp"></span><span class="v" id="mLogs" style="color:var(--ink-3);font-size:11.5px"></span></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn" id="btnGc">释放内存</button>
+        <button class="btn" id="btnClearCaches">清理缓存记录</button>
+        <button class="btn" id="btnCleanTemp">清理临时文件</button>
+        <button class="btn" id="btnEmptyTrash">清空回收站</button>
+        <button class="btn" id="btnCleanLogs">清空日志</button>
+        <button class="btn" id="btnCleanAll">一键清理</button>
+      </div>
+      <div class="f" style="margin-top:10px">
+        <input class="in" id="memSoft" type="number" min="0" max="65536" placeholder="软上限 MB">
+        <input class="in" id="memHard" type="number" min="0" max="65536" placeholder="硬上限 MB">
+        <button class="btn" id="btnMemSave">保存上限</button>
+      </div>
+      <div class="hint">软上限默认 512 MB，超过后自动清理内存缓存；硬上限默认 1024 MB，超过后服务退出、控制台 10 秒内自动重新拉起。填 0 表示关闭。清理只会删除临时文件、回收站、日志和运行缓存，聊天记录、表情、附件、账号和密钥不受影响。</div>
+    </section>
+
+    <section class="card">
       <h2>外网访问 <span class="tag">一键隧道</span></h2>
       <p class="note">cloudflared 已经随 App 打包，点一下就能出门用，不用另外下载。打开 App 默认也会自动开好。</p>
       <div class="tun">
@@ -278,7 +302,7 @@ html[data-theme="light"] .btn.danger{border-color:rgba(194,47,44,.28)}
 
 <script>
 (function(){
-  var S = { status:null, tunnelUrl:"", accessKey:"" };
+  var S = { status:null, tunnelUrl:"", accessKey:"", maint:null };
   var el = function(id){ return document.getElementById(id); };
   var toastT = 0;
   function toast(msg){
@@ -378,6 +402,49 @@ html[data-theme="light"] .btn.danger{border-color:rgba(194,47,44,.28)}
       .then(function(j){ if (j.status) paint(j.status); return j; })
       .catch(function(e){ toast("操作失败：" + e.message); return {}; });
   }
+
+  function paintMaint(m){
+    if (!m || !m.ok) return;
+    S.maint = m;
+    el("memTag").textContent = m.rss_mb + " MB";
+    el("mRss").textContent = m.rss_mb + " MB";
+    el("mThreads").textContent = "线程 " + m.threads;
+    el("mConn").textContent = m.active_conn + " / " + m.max_concurrent;
+    var c = m.caches || {};
+    el("mCaches").textContent = "限速记录 " + (c.rate_limits || 0) + " · 错误记录 " + (c.gate_fails || 0) +
+      " · 验证码 " + (c.codes || 0) + " · 登录失败 " + (c.login_fails || 0);
+    el("mTemp").textContent = ((m.temp && m.temp.count) || 0) + " 个 · " + fmtBytes(m.temp && m.temp.bytes);
+    el("mTrash").textContent = ((m.trash && m.trash.count) || 0) + " 个 · " + fmtBytes(m.trash && m.trash.bytes);
+    el("mLogs").textContent = "日志 " + fmtBytes(m.logs_bytes || 0);
+    if (document.activeElement !== el("memSoft")) el("memSoft").value = m.mem_soft_mb;
+    if (document.activeElement !== el("memHard")) el("memHard").value = m.mem_hard_mb;
+  }
+  function pullMaint(){
+    fetch("/api/maintenance", { cache:"no-store" }).then(function(r){ return r.json(); }).then(paintMaint).catch(function(){});
+  }
+  function doMaint(action){
+    toast("正在清理…");
+    post("/api/maintenance", { action:action }).then(function(j){
+      if (j && j.ok !== false){ paintMaint(j); toast(j.msg || "已清理"); }
+      else toast((j && (j.msg || j.error)) || "操作失败");
+      pull(); pullAcc();
+    });
+  }
+  [["btnGc","gc"],["btnClearCaches","clear_caches"],["btnCleanTemp","clean_temp"],
+   ["btnEmptyTrash","empty_trash"],["btnCleanLogs","clean_logs"],["btnCleanAll","all"]].forEach(function(p){
+    el(p[0]).addEventListener("click", function(){
+      if ((p[1] === "empty_trash" || p[1] === "clean_logs" || p[1] === "all") &&
+          !confirm(p[1] === "all" ? "将清理临时文件、回收站、日志和运行缓存，确定？" : "确定清理？清理后不可恢复。")) return;
+      doMaint(p[1]);
+    });
+  });
+  el("btnMemSave").addEventListener("click", function(){
+    var soft = parseInt(el("memSoft").value || "0", 10), hard = parseInt(el("memHard").value || "0", 10);
+    post("/api/memory", { soft:soft, hard:hard }).then(function(j){
+      toast((j && j.msg) || (j && j.ok ? "已保存" : "保存失败"));
+      pullMaint();
+    });
+  });
 
   function pullAcc(){
     fetch("/api/accounts", { cache:"no-store" }).then(function(r){ return r.json(); }).then(function(j){
@@ -558,12 +625,13 @@ html[data-theme="light"] .btn.danger{border-color:rgba(194,47,44,.28)}
     });
   });
 
-  pull(); pullAcc(); pullAccess();
+  pull(); pullAcc(); pullAccess(); pullMaint();
   setTimeout(pullLog, 300);
   setTimeout(pullMail, 200);
   setInterval(function(){ if (!document.hidden) pull(); }, 4000);
   setInterval(function(){ if (!document.hidden) pullAcc(); }, 12000);
   setInterval(function(){ if (!document.hidden) pullLog(); }, 20000);
+  setInterval(function(){ if (!document.hidden) pullMaint(); }, 8000);
 })();
 </script>
 </body>

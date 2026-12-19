@@ -7,7 +7,7 @@
 #   · 所有写操作原子替换（tmp → bak → replace），掉电也不会写出半个文件
 #   · 服务台接口（/admin/*）只接受本机回环地址，防止有人在外网借链接操作数据
 #   · 不带任何"更新"逻辑：更新由本机控制台 console.py 负责，避免远程改代码
-import os, sys, json, hmac, secrets, mimetypes, posixpath, time, hashlib, re, socket
+import os, sys, json, hmac, secrets, mimetypes, posixpath, time, hashlib, re, socket, subprocess, gc
 import smtplib, ssl, base64, threading
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -369,6 +369,226 @@ def now_ts():
     return time.time()
 
 
+# ---------------------------------------------------------------- 内存 / 缓存维护
+def rss_mb():
+    try:
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())],
+                             capture_output=True, timeout=2).stdout.decode().strip()
+        if out:
+            return round(int(out.split()[0]) / 1024.0, 1)
+    except Exception:
+        pass
+    try:
+        import resource
+        v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return round(v / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0), 1)
+    except Exception:
+        return 0.0
+
+
+def _stat_files(paths, match=None):
+    count, size, newest = 0, 0, 0.0
+    for p in paths:
+        try:
+            for fn in os.listdir(p):
+                fp = os.path.join(p, fn)
+                if not os.path.isfile(fp):
+                    continue
+                if match and not match(fn):
+                    continue
+                st = os.stat(fp)
+                count += 1
+                size += st.st_size
+                newest = max(newest, st.st_mtime)
+        except Exception:
+            pass
+    return count, size, newest
+
+
+def _walk_dirs(root):
+    dirs = []
+    try:
+        dirs.append(root)
+        for name in os.listdir(root):
+            d = os.path.join(root, name)
+            if os.path.isdir(d):
+                dirs.append(d)
+    except Exception:
+        pass
+    try:
+        for name in os.listdir(UDATA):
+            d = os.path.join(UDATA, name)
+            if os.path.isdir(d):
+                dirs.append(d)
+    except Exception:
+        pass
+    return dirs
+
+
+def temp_stats():
+    pat = lambda n: n.endswith((".tmp", ".new", ".part")) or n == ".uploading.part"
+    return _stat_files(_walk_dirs(ROOT), pat)
+
+
+def trash_stats():
+    count, size = 0, 0
+    for d in _walk_dirs(ROOT):
+        for sub in ("_trash", os.path.join("_trash", "stickers")):
+            p = os.path.join(d, sub)
+            if os.path.isdir(p):
+                c, s, _ = _stat_files([p])
+                count += c
+                size += s
+    return count, size
+
+
+def log_stats():
+    total = 0
+    for fn in ("srv.log", "server.log", "console.log"):
+        p = os.path.join(ROOT, fn)
+        if os.path.isfile(p):
+            try:
+                total += os.path.getsize(p)
+            except Exception:
+                pass
+    return total
+
+
+def maintenance_info():
+    temp_c, temp_s, _ = temp_stats()
+    trash_c, trash_s = trash_stats()
+    return {
+        "ok": True, "ver": VER, "pid": os.getpid(),
+        "rss_mb": rss_mb(), "threads": threading.active_count(),
+        "active_conn": _CONN["active"], "max_concurrent": MAX_CONCURRENT,
+        "caches": {"rate_limits": len(_RL), "gate_fails": len(_GATE_FAILS),
+                   "codes": len(CODES), "login_fails": len(FAILS), "acct_fails": len(ACCT_FAILS)},
+        "temp": {"count": temp_c, "bytes": temp_s},
+        "trash": {"count": trash_c, "bytes": trash_s},
+        "logs_bytes": log_stats(),
+        "mem_soft_mb": int(cfg_val("memory_soft_mb", 512) or 0),
+        "mem_hard_mb": int(cfg_val("memory_hard_mb", 1024) or 0),
+    }
+
+
+def clear_transient_caches():
+    with _RL_LK:
+        _RL.clear()
+    with _GATE_LK:
+        _GATE_FAILS.clear()
+    with CODES_LK:
+        CODES.clear()
+    FAILS.clear()
+    with ACCT_LK:
+        ACCT_FAILS.clear()
+    gc.collect()
+
+
+def cleanup_temp_files(min_age=300):
+    removed, freed = 0, 0
+    now = time.time()
+    pat = lambda n: n.endswith((".tmp", ".new", ".part")) or n == ".uploading.part"
+    for d in _walk_dirs(ROOT):
+        try:
+            for fn in os.listdir(d):
+                if not pat(fn):
+                    continue
+                fp = os.path.join(d, fn)
+                try:
+                    st = os.stat(fp)
+                    if os.path.isfile(fp) and now - st.st_mtime > min_age:
+                        os.remove(fp)
+                        removed += 1
+                        freed += st.st_size
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    gc.collect()
+    return removed, freed
+
+
+def empty_trash():
+    removed, freed = 0, 0
+    for d in _walk_dirs(ROOT):
+        for sub in ("_trash", os.path.join("_trash", "stickers")):
+            p = os.path.join(d, sub)
+            if not os.path.isdir(p):
+                continue
+            try:
+                for fn in os.listdir(p):
+                    fp = os.path.join(p, fn)
+                    try:
+                        st = os.stat(fp)
+                        if os.path.isfile(fp):
+                            os.remove(fp)
+                            removed += 1
+                            freed += st.st_size
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+    return removed, freed
+
+
+def clean_logs():
+    freed = 0
+    for fn in ("srv.log", "server.log", "console.log"):
+        p = os.path.join(ROOT, fn)
+        if os.path.isfile(p):
+            try:
+                freed += os.path.getsize(p)
+                with open(p, "w", encoding="utf-8"):
+                    pass
+            except Exception:
+                pass
+    return freed
+
+
+def run_maintenance(action):
+    msgs, freed = [], 0
+    if action in ("gc", "all"):
+        gc.collect()
+        msgs.append("已尝试释放内存")
+    if action in ("clear_caches", "all"):
+        clear_transient_caches()
+        msgs.append("已清理运行缓存")
+    if action in ("clean_temp", "all"):
+        c, b = cleanup_temp_files(300)
+        freed += b
+        msgs.append("已清理临时文件 %d 个" % c)
+    if action in ("empty_trash", "all"):
+        c, b = empty_trash()
+        freed += b
+        msgs.append("已清空回收站 %d 个" % c)
+    if action in ("clean_logs", "all"):
+        freed += clean_logs()
+        msgs.append("已清空日志")
+    info = maintenance_info()
+    info["msg"] = "，".join(msgs) or "没有变化"
+    info["freed_bytes"] = freed
+    return info
+
+
+def memory_watch():
+    """超过软上限清缓存，超过硬上限退出（Mac 控制台会把服务重新拉起）。"""
+    while True:
+        time.sleep(15)
+        try:
+            soft = int(cfg_val("memory_soft_mb", 512) or 0)
+            hard = int(cfg_val("memory_hard_mb", 1024) or 0)
+            rss = rss_mb()
+            if hard and rss > hard:
+                sys.stderr.write("内存 %s MB 超过硬上限 %s MB，服务退出等待重启\n" % (rss, hard))
+                _exit_soon()
+                return
+            if soft and rss > soft:
+                clear_transient_caches()
+                sys.stderr.write("内存 %s MB 超过软上限 %s MB，已清理缓存\n" % (rss, soft))
+        except Exception:
+            pass
+
+
 def rate_allow(ip, bucket):
     """令牌桶限速；返回 (是否允许, 建议等待秒数)。"""
     lim, burst = RATE_BUCKETS.get(bucket, (300, 120))
@@ -712,7 +932,21 @@ SAFE_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".g
             ".svg", ".ico", ".webp", ".woff2", ".ttf", ".otf", ".txt", ".md"}
 
 
-_CONN_SLOTS = threading.BoundedSemaphore(max(4, int(MAX_CONCURRENT)))
+_CONN = {"active": 0}
+_CONN_LK = threading.Lock()
+
+
+def _conn_acquire():
+    with _CONN_LK:
+        if _CONN["active"] >= MAX_CONCURRENT:
+            return False
+        _CONN["active"] += 1
+        return True
+
+
+def _conn_release():
+    with _CONN_LK:
+        _CONN["active"] = max(0, _CONN["active"] - 1)
 
 
 class H(BaseHTTPRequestHandler):
@@ -722,7 +956,7 @@ class H(BaseHTTPRequestHandler):
     timeout = 25          # 单次读写超时，防慢速连接长期占用
 
     def handle(self):
-        if not _CONN_SLOTS.acquire(blocking=False):
+        if not _conn_acquire():
             try:
                 body = b'{"error":"server busy"}'
                 self.send_response(503)
@@ -737,7 +971,7 @@ class H(BaseHTTPRequestHandler):
         try:
             super().handle()
         finally:
-            _CONN_SLOTS.release()
+            _conn_release()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -1035,6 +1269,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, data, ctype, extra)
 
         # ---------- 服务台：只本机可读 ----------
+        if path == "/admin/maintenance":
+            if not self.local_only():
+                return self.send(403, {"error": "服务台只在本机可用"})
+            return self.send(200, maintenance_info())
         if path == "/admin/stats":
             if not self.local_only():
                 return self.send(403, {"error": "服务台只在本机可用"})
@@ -1241,6 +1479,14 @@ class H(BaseHTTPRequestHandler):
             cur, accepted = merge_dsh(me, sessions)
             return self.send(200, {"ok": True, "rev": cur["rev"], "accepted": accepted,
                                    "count": len(cur["sessions"])})
+        if path == "/admin/maintenance":
+            if not self.local_only():
+                return self.send(403, {"error": "服务台只在本机可用"})
+            d, err = self.json_body(MAX_PROFILE)
+            if err:
+                return self.send(400, {"error": err})
+            return self.send(200, run_maintenance(str(d.get("action") or "")))
+
         if path == "/admin/restart":
             if not self.local_only():
                 return self.send(403, {"error": "服务台只在本机可用"})
@@ -1500,6 +1746,10 @@ if __name__ == "__main__":
     print("Sylva 服务 %s 已启动" % VER)
     print("  监听:   %s:%d" % (HOST, PORT))
     print("  访问密钥: %s" % ("已启用（服务台查看）" if REQUIRE_ACCESS_KEY else "未启用"))
+    try:
+        threading.Thread(target=memory_watch, daemon=True).start()
+    except Exception:
+        pass
     srv = Srv((HOST, PORT), H)
     try:
         srv.serve_forever()

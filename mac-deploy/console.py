@@ -205,6 +205,7 @@ def rotate_access_key():
 # ---------------- 服务器进程 ----------------
 class Server(object):
     proc = None
+    stopping = False
 
     @classmethod
     def start(cls):
@@ -234,20 +235,24 @@ class Server(object):
 
     @classmethod
     def stop(cls):
-        Tunnel.stop()
-        if cls.proc and cls.proc.poll() is None:
-            cls.proc.terminate()
-            try:
-                cls.proc.wait(timeout=5)
-            except Exception:
-                cls.proc.kill()
-        cls.proc = None
-        if IS_MAC:
-            sh("pkill -f 'server.py' >/dev/null 2>&1")
-            time.sleep(0.6)
-            if not port_free(cls.port()):
-                sh("lsof -ti tcp:%d | xargs kill -9 >/dev/null 2>&1" % cls.port())
-                time.sleep(0.4)
+        cls.stopping = True
+        try:
+            Tunnel.stop()
+            if cls.proc and cls.proc.poll() is None:
+                cls.proc.terminate()
+                try:
+                    cls.proc.wait(timeout=5)
+                except Exception:
+                    cls.proc.kill()
+            cls.proc = None
+            if IS_MAC:
+                sh("pkill -f 'server.py' >/dev/null 2>&1")
+                time.sleep(0.6)
+                if not port_free(cls.port()):
+                    sh("lsof -ti tcp:%d | xargs kill -9 >/dev/null 2>&1" % cls.port())
+                    time.sleep(0.4)
+        finally:
+            cls.stopping = False
 
     @classmethod
     def port(cls):
@@ -282,6 +287,25 @@ class Server(object):
                                               "X-Sylva-Key": access_key()})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
+
+
+class Watchdog(threading.Thread):
+    """服务意外退出（含内存硬上限）时自动拉起；手动停止不会触发。"""
+    daemon = True
+
+    def run(self):
+        while True:
+            time.sleep(10)
+            try:
+                p = Server.proc
+                if p is not None and p.poll() is not None and not Server.stopping:
+                    was_tun = bool((Tunnel.state() or {}).get("on"))
+                    Server.start()
+                    if was_tun:
+                        threading.Thread(target=Tunnel.start, daemon=True).start()
+                    time.sleep(2)
+            except Exception:
+                pass
 
 
 # ---------------- 一键外网隧道 ----------------
@@ -665,6 +689,13 @@ class H(BaseHTTPRequestHandler):
             if not self.is_local():
                 return self.send(403, {"error": "仅本机"})
             return self.send(200, {"key": access_key()})
+        if u == "/api/maintenance":
+            if not self.is_local():
+                return self.send(403, {"error": "仅本机"})
+            try:
+                return self.send(200, Server.api("/admin/maintenance"))
+            except Exception as e:
+                return self.send(200, {"ok": False, "error": "服务没起来：%s" % e})
         if u == "/api/mail":
             try:
                 return self.send(200, Server.api("/admin/mail"))
@@ -735,6 +766,29 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self.send(500, {"ok": False, "msg": str(e)})
 
+        if u == "/api/maintenance":
+            try:
+                r = Server.post("/admin/maintenance", body)
+            except Exception as e:
+                r = {"ok": False, "msg": "服务没起来：%s" % e}
+            return self.send(200, r)
+
+        if u == "/api/memory":
+            try:
+                soft = int(body.get("soft") or 0)
+                hard = int(body.get("hard") or 0)
+                if soft < 0 or hard < 0 or soft > 65536 or hard > 65536:
+                    raise ValueError("范围 0 - 65536 MB")
+                if soft and hard and hard < soft:
+                    raise ValueError("硬上限不能小于软上限")
+                cfg = load_cfg()
+                cfg["memory_soft_mb"] = soft
+                cfg["memory_hard_mb"] = hard
+                save_cfg(cfg)
+                return self.send(200, {"ok": True, "msg": "已保存：软上限 %d MB，硬上限 %d MB（0 为关闭）" % (soft, hard)})
+            except Exception as e:
+                return self.send(200, {"ok": False, "msg": str(e)})
+
         if u == "/api/mail":
             try:
                 r = Server.post("/admin/mail", body)
@@ -775,6 +829,10 @@ def main():
     if load_cfg().get("auto_tunnel", True) and Tunnel.find() and Server.running():
         threading.Thread(target=Tunnel.start, daemon=True).start()
     print("控制台已启动: http://127.0.0.1:%d/" % UI_PORT)
+    try:
+        Watchdog().start()
+    except Exception:
+        pass
     ThreadingHTTPServer(("127.0.0.1", UI_PORT), H).serve_forever()
 
 
