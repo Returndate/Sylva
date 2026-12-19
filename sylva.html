@@ -1381,6 +1381,220 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   .side,.modal,.menu,.toast,.stpanel{background:var(--panel)}
 }
 
+/* ================= 移动端深度适配 ================= */
+@media (max-width: 820px){
+  html, body{ overscroll-behavior:none; }
+  body{ -webkit-tap-highlight-color: transparent; }
+  .shell{ height:100dvh; padding:0; }
+
+  /* 侧栏抽屉：全高、圆角、带安全区 */
+  .side{
+    position:fixed; z-index:60; left:0; top:0; bottom:0;
+    width:min(280px, 86vw); height:100dvh; margin:0; padding:0;
+    border:0; border-right:.5px solid var(--line); border-radius:0 22px 22px 0;
+    background:var(--side);
+    -webkit-backdrop-filter:blur(28px) saturate(180%); backdrop-filter:blur(28px) saturate(180%);
+    box-shadow: 0 0 60px rgba(0,0,0,.35);
+    transition: transform .34s var(--ease), opacity .24s var(--ease);
+  }
+  .side.hide{ width:min(280px, 86vw); transform:translateX(-104%); opacity:1; border-right-color:var(--line); }
+  .side-inner{ width:100%; height:100%; padding: calc(14px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  .side-top{ padding-bottom:12px; }
+  .brand{ font-size:19px; }
+  .brandav{ width:30px; height:30px; }
+  .newbtn{ height:46px; font-size:15px; border-radius:999px; }
+  .side-head{ padding:4px 8px 8px; }
+  .side-head span{ font-size:13px; }
+  .side-head button{ width:38px; height:38px; }
+  .grp-h{ height:36px; }
+  .item{ height:46px; font-size:15px; border-radius:12px; margin-left:4px; padding:0 12px; }
+  .item .smore{ width:34px; height:34px; border-radius:999px; }
+  .side-bottom{ padding:10px 4px 4px; }
+  .userrow{ padding:9px 10px; border-radius:14px; }
+  .ava{ width:32px; height:32px; }
+  .uname{ font-size:15px; }
+  .acctout{ height:34px; padding:0 14px; font-size:13px; }
+
+  /* 顶部悬浮工具 */
+  .pillbar, html.glass .pillbar, html[data-theme="light"] .pillbar, html.glass[data-theme="light"] .pillbar{
+    position:fixed; top:calc(10px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+    z-index:40; padding:4px; gap:2px; border-radius:999px;
+  }
+  .pillbar button{ width:42px; height:42px; }
+  .pillbar button svg{ width:21px; height:21px; }
+
+  /* 主区与标题 */
+  .main{ padding: calc(64px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
+  .main.chat{ padding: calc(64px + env(safe-area-inset-top)) 12px calc(10px + var(--kb,0px) + env(safe-area-inset-bottom)); }
+  .stage{ width:100%; max-width:100%; }
+  .main.chat .stage{ height:100%; }
+  .hero{ gap:8px; margin-bottom:18px; }
+  .mark{ width:30px; height:22px; }
+  .title{ font-size:26px; }
+  .badge{ font-size:12px; padding:4px 9px; }
+
+  /* 对话：大字号、宽气泡、可点操作 */
+  .thread{ gap:18px; padding:2px 2px 16px 0; font-size:16px; }
+  .msg.user .uwrap{ max-width:86%; gap:5px; }
+  .msg.user .bubble{ padding:10px 14px; border-radius:18px 18px 6px 18px; font-size:16px; line-height:1.55; }
+  .msg.user .uav{ width:26px; height:26px; }
+  .msg.user .bubble.imgb img{ max-width:170px; max-height:170px; border-radius:14px; }
+  .msg.ai{ gap:8px; }
+  .msg.ai .avatar{ width:26px; height:26px; border-radius:8px; }
+  .msg.ai .body{ font-size:16px; line-height:1.75; }
+  .msg.ai .body p{ margin-bottom:11px; }
+  .msg.ai .body pre{ font-size:13px; padding:11px 12px; border-radius:12px; margin-bottom:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .msg.ai .body code{ font-size:.9em; }
+  .mhead .mname, .mhead .mtime{ font-size:11.5px; }
+  .macts{ opacity:.75; margin-top:6px; gap:2px; }
+  .macts .act{ width:36px; height:36px; border-radius:10px; }
+  .macts .act svg{ width:17px; height:17px; }
+  .rbody{ font-size:13.5px; max-height:200px; }
+  .aimeta{ font-size:12px; }
+
+  /* 输入区：Bottom bar 感、防缩放 */
+  .composer, html.has-bg .composer{ padding:10px 10px 8px; border-radius:22px; }
+  textarea{ font-size:16px; line-height:1.45; min-height:44px; max-height:32vh; }
+  .tools{ margin-top:6px; gap:4px; }
+  .tools .left{ gap:4px; overflow:visible; }
+  .tools .right{ gap:2px; }
+  .pill{ height:34px; padding:0 10px; font-size:13px; }
+  .pill svg{ width:15px; height:15px; }
+  .pill .pillval{ font-size:12px; }
+  .model{ height:34px; padding:0 8px; font-size:13px; }
+  .stbtn{ width:36px; height:36px; }
+  .send{ width:38px; height:38px; }
+  .statline{ margin:8px 0 2px; gap:8px 16px; font-size:11.5px; line-height:1.5; }
+  .statline span{ white-space:normal; }
+  .attachbar{ gap:6px; }
+  .afile{ max-width:100%; }
+  .pend img{ width:44px; height:44px; }
+  .pend .pdel{ width:30px; height:30px; }
+
+  /* 设置：全屏 sheet，顶部安全区，横向 tab */
+  .modal, html.glass .modal, html[data-theme="light"] .modal, html.glass[data-theme="light"] .modal{
+    left:0; top:0; width:100vw; height:100dvh; border:0; border-radius:0;
+    background:var(--panel); padding-top:env(safe-area-inset-top);
+    transform:translateY(18px); opacity:0;
+  }
+  .modal.on, html[data-theme="light"] .modal.on{ transform:none; opacity:1; }
+  .m-head{ padding:14px 16px 8px; }
+  .m-head h2{ font-size:24px; }
+  .m-head .acts{ gap:6px; }
+  .ghost{ height:38px; padding:0 12px; font-size:14px; }
+  .xbtn{ width:38px; height:38px; }
+  .m-body{ flex-direction:column; min-height:0; overflow:hidden; }
+  .m-nav{
+    width:auto; flex:0 0 auto; flex-direction:row; flex-wrap:nowrap;
+    gap:4px; padding:4px 12px 10px; border-bottom:.5px solid var(--line);
+    overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  }
+  .m-nav::-webkit-scrollbar{ display:none; }
+  .m-nav button{ flex:0 0 auto; height:40px; padding:0 14px; border-radius:999px; font-size:14px; background:var(--pill-bg); }
+  .m-nav button.on{ background:var(--accent); color:#fff; }
+  .m-nav button.on svg{ opacity:1; }
+  .m-nav svg{ width:16px; height:16px; }
+  .m-cont{ flex:1; min-height:0; padding:16px 14px calc(30px + env(safe-area-inset-bottom)); }
+  .pane h3{ font-size:20px; margin:2px 0 8px; }
+  .pane .sub{ font-size:13px; margin-bottom:14px; }
+  .card{ border-radius:14px; padding:14px; margin-bottom:12px; }
+  .pane > .row{ border-radius:14px; padding:15px 14px; margin-bottom:10px; }
+  .row{ padding:15px 0; gap:12px; flex-wrap:wrap; }
+  .row .rt{ font-size:15px; }
+  .row .rd{ font-size:12.5px; line-height:1.6; }
+  .row .num{ width:100%; justify-content:space-between; gap:10px; }
+  .row .num input[type="range"]{ flex:1; width:auto; height:6px; }
+  .rngval{ width:44px; font-size:13px; }
+  .themes{ gap:8px; flex-wrap:wrap; }
+  .th{ height:78px; min-width:100px; flex:1 1 30%; border-radius:14px; }
+  .sw{ width:51px; height:31px; flex:0 0 auto; }
+  .btn-s, .btn-p{ height:38px; padding:0 16px; font-size:14px; }
+  .sel{ height:38px; padding:0 14px; font-size:14px; }
+  .txt, .rpta, .sync-fields .txt, .st-search, .lgi{ font-size:16px; }
+  .txt, .sync-fields .txt{ height:44px; }
+  .rpta{ min-height:96px; padding:11px 12px; font-size:16px; }
+  .num input[type="number"]{ width:80px; height:42px; font-size:16px; }
+  #rpSys, #rpLore, #rpPersona{ min-height:110px; }
+  .acct .ava2{ width:48px; height:48px; }
+  .acct .n1{ font-size:16px; }
+  .row .rt .tag{ font-size:12px; }
+  .sync-fields{ max-width:100%; }
+  .sync-fields .txt{ height:44px; }
+  .cardgrid{ grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:8px; }
+  .ccard{ padding:9px 6px; }
+  .st-own{ grid-template-columns:repeat(auto-fill, minmax(68px, 1fr)); gap:8px; }
+  .st-own-head{ gap:8px; flex-wrap:wrap; }
+  .st-search{ width:100%; height:42px; }
+  .emoji-grid{ grid-template-columns:1fr; gap:8px; }
+  .pack, .pk-row{ padding:12px; border-radius:14px; }
+
+  /* 菜单、提示、表情面板：贴合屏幕、适合手指 */
+  .menu{ max-width:calc(100vw - 20px); min-width:200px; padding:8px; border-radius:16px; max-height:60vh; }
+  .menu .item{ min-height:46px; padding:10px 12px; font-size:15px; border-radius:11px; }
+  .stpanel, html.glass .stpanel, html[data-theme="light"] .stpanel, html.glass[data-theme="light"] .stpanel{
+    left:8px !important; right:8px !important; top:auto !important;
+    bottom:calc(8px + env(safe-area-inset-bottom)) !important;
+    width:auto !important; max-height:62vh; border-radius:20px;
+  }
+  .st-head{ padding:10px 12px; gap:6px; }
+  .st-tab{ height:34px; padding:0 14px; font-size:13.5px; }
+  .st-grid{ grid-template-columns:repeat(4, 1fr); gap:8px; padding:12px; }
+  .st-cell{ border-radius:12px; }
+  .toast{ bottom:calc(18px + env(safe-area-inset-bottom)); max-width:calc(100vw - 32px); text-align:center; padding:10px 18px; font-size:13.5px; }
+  .dlgwrap{ padding:16px; }
+  .dlgcard{ width:100%; max-width:440px; padding:20px 18px calc(16px + env(safe-area-inset-bottom)); border-radius:18px; }
+  .dlgacts{ gap:10px; flex-wrap:wrap; }
+  .dlgacts .btn-s, .dlgacts .btn-p{ flex:1; min-width:110px; height:44px; font-size:15px; }
+  .cropcard{ width:100%; max-width:520px; padding:16px 14px 14px; border-radius:18px; }
+  .cropstage{ height:240px; }
+
+  /* 登录：一屏可填，键盘不遮挡 */
+  .lgate{ padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); }
+  .lgcard{ max-width:440px; width:100%; padding:28px 22px 22px; border-radius:22px; }
+  .lgc-head{ margin-bottom:20px; }
+  .lgc-ttl{ font-size:26px; }
+  .lgc-sub{ font-size:14px; }
+  .lgf{ margin-bottom:14px; }
+  .lgf label{ font-size:13px; }
+  .lgi{ height:50px; font-size:16px; border-radius:13px; padding:0 14px; }
+  .lgf .eye{ top:28px; width:42px; height:42px; }
+  .lgf .sendcode{ top:28px; height:40px; padding:0 14px; font-size:13px; }
+  .lgmain{ height:52px; font-size:17px; }
+  .lgfoot{ font-size:14px; margin-top:18px; }
+  .lgfoot b{ padding:8px 10px; }
+  .lgmore summary{ font-size:13.5px; padding:4px 0; }
+  .lgmore .lgi{ height:46px; margin-top:10px; font-size:15px; }
+  .lgskip button{ font-size:13.5px; padding:8px 12px; }
+  .lgrecent .rc{ height:34px; padding:0 14px; font-size:13px; }
+}
+@media (max-width: 430px){
+  .main{ padding-left:10px; padding-right:10px; }
+  .main.chat{ padding-left:10px; padding-right:10px; }
+  .title{ font-size:24px; }
+  .thread{ gap:16px; }
+  .msg.ai .body{ font-size:15.5px; }
+  .msg.user .bubble{ font-size:15.5px; }
+  .pill{ padding:0 8px; }
+  .pill > span:not(.pillval){ display:none; }
+  .model .label{ display:none; }
+  .m-head h2{ font-size:22px; }
+  .m-cont{ padding-left:12px; padding-right:12px; }
+  .lgcard{ padding:24px 18px 18px; border-radius:20px; }
+}
+/* 横屏手机：压缩上下留白 */
+@media (max-height: 500px) and (orientation: landscape){
+  .hero{ display:none; }
+  .main{ padding-top:calc(56px + env(safe-area-inset-top)); align-items:flex-start; }
+  .main.chat{ padding-top:calc(54px + env(safe-area-inset-top)); }
+  .thread{ gap:14px; }
+  .statline{ display:none; }
+  .side{ width:min(300px, 70vw); }
+}
+@media (hover: none){
+  .item:active{ background:var(--hover-2); }
+  .newbtn:active, .send.on:active, .btn-p:active{ transform:scale(.97); }
+}
+
 </style>
 </head>
 <body>
@@ -7903,7 +8117,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   } catch(e){}
   try {
     var vt = document.getElementById("verTag");
-    if (vt) vt.textContent = "v2.8";
+    if (vt) vt.textContent = "v2.9";
   } catch(e){}
   syncInitUI();
   try { lgBoot(); } catch(e){}
