@@ -18,9 +18,10 @@ Content-Type: application/json
 
 ```
 X-Sync-Token: <token>
+X-Sylva-Key: <服务台里的访问密钥>
 ```
 
-`/dsh/*` 不接受未登录访问。令牌失效时返回 `401`。
+`/dsh/*` 不接受未登录访问；自 v2.6 起所有接口还必须携带网关访问密钥（首页静态资源、`/version`、`/ping` 除外），否则返回 `403 {"code":"gateway_key_required"}`。令牌失效时返回 `401`。访问密钥在 Mac 服务台「访问密钥」卡片查看、复制或轮换。
 
 ## 数据模型
 
@@ -82,6 +83,7 @@ GET /dsh/agents
 ```
 POST /dsh/ingest
 X-Sync-Token: <token>
+X-Sylva-Key: <访问密钥>
 Content-Type: application/json
 
 { "sessions": [ <上面的数据模型，可只带变化的会话> ] }

@@ -1,0 +1,10 @@
+{
+  "host": "127.0.0.1",
+  "port": 8123,
+  "require_access_key": true,
+  "allowed_origins": [],
+  "force_https": false,
+  "trust_proxy_ip": true,
+  "max_concurrent": 80,
+  "max_body_mb": 24
+}

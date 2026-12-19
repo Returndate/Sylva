@@ -17,7 +17,7 @@
 ```bash
 # macOS / Linux（应用路径以实际安装为准）
 ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
-  dsh-bridge.js --server http://127.0.0.1:8123 --token <松笺账号令牌>
+  dsh-bridge.js --server http://127.0.0.1:8123 --key <访问密钥> --token <松笺账号令牌>
 ```
 
 ```powershell
@@ -29,7 +29,7 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 也可以把地址和令牌写进 `~/.sylva-bridge.json`：
 
 ```json
-{ "server": "http://127.0.0.1:8123", "token": "登录松笺后得到的令牌" }
+{ "server": "http://127.0.0.1:8123", "key": "服务台里的访问密钥", "token": "登录松笺后得到的令牌" }
 ```
 
 参数：
@@ -38,12 +38,13 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 |---|---|
 | `--server` | 松笺服务地址，如 `http://127.0.0.1:8123` |
 | `--token` | 松笺账号令牌（`login` 返回的 `token`） |
+| `--key` | 访问密钥（服务台的「访问密钥」，也可用 `SYLVA_KEY`） |
 | `--root` | DSH 会话根目录，默认 `~/.dsh/sessions` |
 | `--interval` | 轮询毫秒数，默认 2000 |
 | `--once` | 只跑一轮 |
 | `--dry-run` | 只解析并打印摘要，不推送、不写正式缓存 |
 
-环境变量：`SYLVA_URL`、`SYLVA_TOKEN`、`DSH_SESSIONS`。
+环境变量：`SYLVA_URL`、`SYLVA_TOKEN`、`SYLVA_KEY`、`DSH_SESSIONS`。服务端启用访问密钥时必须提供 `--key`。
 
 ## 注意
 

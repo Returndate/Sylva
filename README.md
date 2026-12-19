@@ -11,10 +11,18 @@
 ## 快速启动
 
 ```bash
-PORT=8123 python3 server.py
+python3 server.py
 ```
 
-浏览器打开 `http://127.0.0.1:8123/`，注册/登录账号即可。Mac 一键服务 App、cloudflared 隧道、服务台更新等沿用原部署包（不在本仓库内，见备份中的 `DeepSeek Server (Mac).zip`）。
+首次启动会在同目录生成 `access.json`（访问密钥）和 `secret.key`（数据加密主密钥），权限均为 600。浏览器打开 `http://127.0.0.1:8123/`，在登录页展开「服务器地址」填访问密钥（或直接打开 `http://127.0.0.1:8123/#k=<访问密钥>`），再注册 / 登录账号即可。Mac 一键服务 App、cloudflared 隧道、服务台更新等沿用原部署包。
+
+## 安全与自部署
+
+- **访问密钥**：除首页静态资源、`/version`、`/ping` 外，所有接口必须带 `X-Sylva-Key`；前端自动附带，DSH 桥接用 `--key`。Mac 服务台可查看、复制带 `#k=` 的链接、一键轮换。
+- **应用层防护**：按 IP 分桶限速、并发连接上限、慢连接超时、错误密钥封锁、登录失败退避、注册限速、CORS 白名单、CSP / HSTS 等安全头。
+- **数据加密**：聊天记录、API Key、DSH 镜像、账号库、SMTP 授权码、登录令牌与上传文件落盘加密（`SYLVAC1`）。
+- **自部署配置**：复制 `config.example.json` 为 `config.json`，可设 `host`、`port`、`allowed_origins`、`force_https`、`max_concurrent` 等；默认只监听 `127.0.0.1`。
+- **大流量 DDoS** 交给 Cloudflare Tunnel / 反向代理，详见 [docs/SECURITY.md](docs/SECURITY.md)。
 
 ## v2.5 新增
 

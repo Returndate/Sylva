@@ -14,11 +14,52 @@ from email.utils import formataddr
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote, quote
 
-VER = "2.5"
+VER = "2.6"
 BUILT = "2026-12-20"
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PORT = int(os.environ.get("PORT", "8123"))
+CFG_FILE = os.path.join(ROOT, "config.json")
+_CFG = {"mtime": -1, "data": {}}
+
+
+def server_cfg():
+    """config.json 是明文配置（端口、监听地址、跨域白名单等），不存放密钥。"""
+    try:
+        st = os.stat(CFG_FILE)
+        if st.st_mtime != _CFG["mtime"]:
+            with open(CFG_FILE, "r", encoding="utf-8") as f:
+                v = json.load(f)
+            _CFG["data"] = v if isinstance(v, dict) else {}
+            _CFG["mtime"] = st.st_mtime
+    except Exception:
+        _CFG["data"] = {}
+        _CFG["mtime"] = -1
+    return _CFG["data"]
+
+
+def cfg_val(key, default=None, env=None):
+    if env and os.environ.get(env) not in (None, ""):
+        return os.environ.get(env)
+    v = server_cfg().get(key)
+    return default if v is None else v
+
+
+def as_bool(v):
+    return v is True or str(v).strip().lower() in ("1", "true", "yes", "on")
+
+
+# 默认只监听本机回环：外网通过 cloudflared / 反向代理进来，局域网直连请显式设 "host": "0.0.0.0"
+HOST = str(cfg_val("host", "127.0.0.1", "HOST")).strip() or "127.0.0.1"
+PORT = int(cfg_val("port", 8123, "PORT"))
+_allowed = cfg_val("allowed_origins", [], "SYLVA_ALLOWED_ORIGINS")
+if isinstance(_allowed, str):
+    _allowed = _allowed.split(",")
+ALLOWED_ORIGINS = [str(x).strip().rstrip("/") for x in (_allowed or []) if str(x).strip()]
+REQUIRE_ACCESS_KEY = as_bool(cfg_val("require_access_key", True, "SYLVA_REQUIRE_ACCESS_KEY"))
+FORCE_HTTPS = as_bool(cfg_val("force_https", False, "SYLVA_FORCE_HTTPS"))
+TRUST_PROXY_IP = as_bool(cfg_val("trust_proxy_ip", True, "SYLVA_TRUST_PROXY_IP"))
+MAX_CONCURRENT = int(cfg_val("max_concurrent", 80, "SYLVA_MAX_CONCURRENT"))
+MAX_BODY = int(cfg_val("max_body_mb", 24, "SYLVA_MAX_BODY_MB")) * 1024 * 1024
 DATA = os.path.join(ROOT, "chats.json")
 BAK = os.path.join(ROOT, "chats.bak.json")
 TOKF = os.path.join(ROOT, ".sync_token")
@@ -86,6 +127,39 @@ SMTP_MAP = {
 }
 
 FAILS = {}          # ip -> [count, reset_ts]
+ACCT_FAILS = {}     # 用户名 -> [count, blocked_until]
+ACCT_LK = threading.Lock()
+ACCT_LIMIT = 6
+
+
+def acct_wait(name):
+    now = time.time()
+    with ACCT_LK:
+        rec = ACCT_FAILS.get(str(name).lower())
+        if rec and rec[1] > now:
+            return int(rec[1] - now) + 1
+        return 0
+
+
+def acct_fail(name):
+    now = time.time()
+    k = str(name).lower()
+    with ACCT_LK:
+        rec = ACCT_FAILS.get(k) or [0, 0.0]
+        if now > rec[1] and rec[0] >= ACCT_LIMIT:
+            rec = [0, 0.0]
+        rec[0] += 1
+        if rec[0] >= ACCT_LIMIT:
+            rec[1] = now + min(900, 30 * (2 ** min(rec[0] - ACCT_LIMIT, 5)))
+        ACCT_FAILS[k] = rec
+        if len(ACCT_FAILS) > 5000:
+            for kk in [kk for kk, v in ACCT_FAILS.items() if v[1] < now - 3600]:
+                ACCT_FAILS.pop(kk, None)
+
+
+def acct_clear(name):
+    with ACCT_LK:
+        ACCT_FAILS.pop(str(name).lower(), None)
 
 
 # ---------------------------------------------------------------- 基础工具
@@ -118,24 +192,233 @@ def token_value():
 TOKEN = token_value()
 
 
+# ---------------------------------------------------------------- 静态加密与访问密钥
+SECRET_FILE = os.path.join(ROOT, "secret.key")
+ACCESS_FILE = os.path.join(ROOT, "access.json")
+ENC_MAGIC = b"SYLVAC1"
+# 这些文件里含聊天内容、API Key、SMTP 口令、密码哈希或登录令牌，落盘时一律加密
+SENSITIVE_NAMES = {"chats.json", "chats.bak.json", "profile.json", "dsh.json",
+                   "users.json", "mail.json", ".sessions.json"}
+_MK = None
+_AK = {"mtime": -1, "key": ""}
+_AK_LK = threading.Lock()
+
+
+def master_key():
+    """数据加密主密钥：优先环境变量 SYLVA_SECRET，其次 secret.key（仅本人可读）。"""
+    global _MK
+    if _MK:
+        return _MK
+    s = os.environ.get("SYLVA_SECRET")
+    if not s:
+        try:
+            with open(SECRET_FILE, "r", encoding="utf-8") as f:
+                s = f.read().strip()
+        except Exception:
+            s = ""
+        if not s:
+            s = secrets.token_urlsafe(32)
+            try:
+                with open(SECRET_FILE, "w", encoding="utf-8") as f:
+                    f.write(s)
+                os.chmod(SECRET_FILE, 0o600)
+            except Exception:
+                pass
+    _MK = hashlib.sha256(("sylva:" + s).encode("utf-8")).digest()
+    return _MK
+
+
+def enc_bytes(data):
+    """SYLVAC1 封装：SHAKE256 密钥流异或 + HMAC-SHA256 校验（先加密后认证）。"""
+    key = master_key()
+    nonce = secrets.token_bytes(16)
+    ks = hashlib.shake_256(key + nonce + b"sylva-stream").digest(len(data))
+    if data:
+        ct = (int.from_bytes(data, "big") ^ int.from_bytes(ks, "big")).to_bytes(len(data), "big")
+    else:
+        ct = b""
+    tag = hmac.new(key, b"sylva-enc1" + nonce + ct, hashlib.sha256).digest()
+    return ENC_MAGIC + nonce + tag + ct
+
+
+def dec_bytes(blob):
+    """兼容旧明文；不是加密封装就原样返回。"""
+    if not blob.startswith(ENC_MAGIC):
+        return blob
+    off = len(ENC_MAGIC)
+    if len(blob) < off + 48:
+        raise ValueError("bad encrypted blob")
+    nonce = blob[off:off + 16]
+    tag = blob[off + 16:off + 48]
+    ct = blob[off + 48:]
+    key = master_key()
+    want = hmac.new(key, b"sylva-enc1" + nonce + ct, hashlib.sha256).digest()
+    if not hmac.compare_digest(want, tag):
+        raise ValueError("encrypted blob has been modified")
+    if not ct:
+        return b""
+    ks = hashlib.shake_256(key + nonce + b"sylva-stream").digest(len(ct))
+    return (int.from_bytes(ct, "big") ^ int.from_bytes(ks, "big")).to_bytes(len(ct), "big")
+
+
+def is_sensitive(path):
+    return os.path.basename(path) in SENSITIVE_NAMES
+
+
 def jload(path, dflt):
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            v = json.load(f)
+        with open(path, "rb") as f:
+            raw = f.read()
+    except Exception:
+        return dflt
+    if raw.startswith(ENC_MAGIC):
+        raw = dec_bytes(raw)      # 密钥不匹配时抛错，绝不当作空数据覆盖旧文件
+    try:
+        v = json.loads(raw.decode("utf-8"))
         return v if isinstance(v, dict) else dflt
     except Exception:
         return dflt
 
 
 def jsave(path, obj):
+    data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    if is_sensitive(path):
+        data = enc_bytes(data)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False)
+    with open(tmp, "wb") as f:
+        f.write(data)
     try:
         os.chmod(tmp, 0o600)
     except Exception:
         pass
     os.replace(tmp, path)
+
+
+def migrate_secrets():
+    """启动时把旧的明文敏感文件就地改成加密格式；已加密的跳过。"""
+    for dirpath, dirs, files in os.walk(ROOT):
+        if os.path.basename(dirpath) in ("files", "_trash", "_update_bak", ".git", "__pycache__"):
+            dirs[:] = []
+            continue
+        for fn in files:
+            if fn not in SENSITIVE_NAMES:
+                continue
+            p = os.path.join(dirpath, fn)
+            try:
+                with open(p, "rb") as f:
+                    raw = f.read()
+                if raw.startswith(ENC_MAGIC):
+                    continue
+                json.loads(raw.decode("utf-8"))
+                tmp = p + ".tmp"
+                with open(tmp, "wb") as f:
+                    f.write(enc_bytes(raw))
+                try:
+                    os.chmod(tmp, 0o600)
+                except Exception:
+                    pass
+                os.replace(tmp, p)
+            except Exception:
+                pass
+
+
+def access_key():
+    """网关访问密钥：无密钥时连登录接口都进不来，并随请求做限速与错误封锁。"""
+    env = os.environ.get("SYLVA_ACCESS_KEY")
+    if env:
+        return env.strip()
+    with _AK_LK:
+        try:
+            st = os.stat(ACCESS_FILE)
+            if st.st_mtime_ns != _AK["mtime"]:
+                d = jload(ACCESS_FILE, {})
+                k = str(d.get("key") or "").strip()
+                if k:
+                    _AK["key"] = k
+                    _AK["mtime"] = st.st_mtime_ns
+                    return k
+        except Exception:
+            pass
+        if _AK["key"] and _AK["mtime"] >= 0:
+            return _AK["key"]
+        k = secrets.token_urlsafe(24)
+        try:
+            jsave(ACCESS_FILE, {"key": k, "created": int(time.time())})
+            os.chmod(ACCESS_FILE, 0o600)
+            _AK["mtime"] = os.stat(ACCESS_FILE).st_mtime_ns
+        except Exception:
+            pass
+        _AK["key"] = k
+        return k
+
+
+# ---------------------------------------------------------------- 限速 / 封禁
+# 桶名 -> (每分钟补充令牌数, 突发上限)
+RATE_BUCKETS = {"static": (900, 300), "api": (300, 120), "auth": (30, 12),
+                "upload": (30, 8), "reg": (8, 4)}
+_RL = {}
+_RL_LK = threading.Lock()
+_GATE_FAILS = {}   # ip -> [count, last_ts, blocked_until]
+_GATE_LK = threading.Lock()
+BADKEY_LIMIT = 8
+BADKEY_WIN = 600
+BADKEY_BLOCK = 900
+
+
+def now_ts():
+    return time.time()
+
+
+def rate_allow(ip, bucket):
+    """令牌桶限速；返回 (是否允许, 建议等待秒数)。"""
+    lim, burst = RATE_BUCKETS.get(bucket, (300, 120))
+    now = now_ts()
+    with _RL_LK:
+        rec = _RL.get((ip, bucket))
+        if rec is None:
+            rec = [float(burst), now]
+            _RL[(ip, bucket)] = rec
+        tokens = min(float(burst), rec[0] + (now - rec[1]) * (lim / 60.0))
+        rec[0] = tokens
+        rec[1] = now
+        if tokens < 1.0:
+            wait = max(1, int((1.0 - tokens) * 60.0 / lim) + 1)
+            return False, wait
+        rec[0] = tokens - 1.0
+        if len(_RL) > 8000:
+            cutoff = now - 3600
+            for k in [k for k, v in _RL.items() if v[1] < cutoff]:
+                _RL.pop(k, None)
+        return True, 0
+
+
+def gate_blocked(ip):
+    now = now_ts()
+    with _GATE_LK:
+        rec = _GATE_FAILS.get(ip)
+        if not rec:
+            return 0
+        if rec[2] > now:
+            return int(rec[2] - now) + 1
+        if now - rec[1] > BADKEY_WIN:
+            _GATE_FAILS.pop(ip, None)
+        return 0
+
+
+def gate_fail(ip):
+    now = now_ts()
+    with _GATE_LK:
+        rec = _GATE_FAILS.get(ip)
+        if not rec or now - rec[1] > BADKEY_WIN:
+            rec = [0, now, 0.0]
+        rec[0] += 1
+        rec[1] = now
+        if rec[0] >= BADKEY_LIMIT:
+            rec[2] = now + BADKEY_BLOCK
+        _GATE_FAILS[ip] = rec
+        if len(_GATE_FAILS) > 4000:
+            for k in [k for k, v in _GATE_FAILS.items() if v[2] < now and now - v[1] > BADKEY_WIN]:
+                _GATE_FAILS.pop(k, None)
 
 
 def hash_pw(pw, salt):
@@ -429,20 +712,100 @@ SAFE_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".g
             ".svg", ".ico", ".webp", ".woff2", ".ttf", ".otf", ".txt", ".md"}
 
 
+_CONN_SLOTS = threading.BoundedSemaphore(max(4, int(MAX_CONCURRENT)))
+
+
 class H(BaseHTTPRequestHandler):
-    server_version = "DSWeb/" + VER
+    server_version = "Sylva"
+    sys_version = ""
     protocol_version = "HTTP/1.1"
+    timeout = 25          # 单次读写超时，防慢速连接长期占用
+
+    def handle(self):
+        if not _CONN_SLOTS.acquire(blocking=False):
+            try:
+                body = b'{"error":"server busy"}'
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Retry-After", "5")
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception:
+                pass
+            return
+        try:
+            super().handle()
+        finally:
+            _CONN_SLOTS.release()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
+    def log_request(self, code="-", size="-"):
+        p = (getattr(self, "path", "") or "").split("?", 1)[0][:200]
+        sys.stderr.write("%s %s %s %s\n" % (self.address_string(), getattr(self, "command", "-"), p, code))
+
+    # ---------- 限速与访问密钥 ----------
+    def client_ip(self):
+        ip = self.client_address[0] if self.client_address else ""
+        if TRUST_PROXY_IP and ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            fwd = (self.headers.get("CF-Connecting-IP") or self.headers.get("X-Real-IP") or "").strip()
+            if fwd and re.match(r"^[0-9a-fA-F:.]+$", fwd):
+                return fwd
+        return ip
+
+    def send_rate(self, wait):
+        self.send(429, {"error": "请求太频繁，稍后再试", "retry": wait}, extra={"Retry-After": str(wait)})
+
+    def rate_only(self, bucket):
+        ip = self.client_ip()
+        wait = gate_blocked(ip)
+        if wait:
+            self.send(429, {"error": "请求太频繁，稍后再试", "retry": wait}, extra={"Retry-After": str(wait)})
+            return False
+        ok, wait = rate_allow(ip, bucket)
+        if not ok:
+            self.send_rate(wait)
+            return False
+        return True
+
+    def gate(self, q, bucket="api"):
+        ip = self.client_ip()
+        wait = gate_blocked(ip)
+        if wait:
+            self.send(403, {"error": "访问密钥错误次数过多，稍后再试", "code": "gateway_blocked", "retry": wait},
+                      extra={"Retry-After": str(wait)})
+            return False
+        ok, wait = rate_allow(ip, bucket)
+        if not ok:
+            self.send_rate(wait)
+            return False
+        if FORCE_HTTPS and not self.local_only() and (self.headers.get("X-Forwarded-Proto") or "").lower() != "https":
+            self.send(403, {"error": "请通过 HTTPS 访问", "code": "https_required"})
+            return False
+        if REQUIRE_ACCESS_KEY:
+            got = (self.headers.get("X-Sylva-Key") or (q.get("k") or [""])[0] or "").strip()
+            try:
+                ok_key = bool(got) and hmac.compare_digest(got.encode("utf-8"), access_key().encode("utf-8"))
+            except Exception:
+                ok_key = False
+            if not ok_key:
+                gate_fail(ip)
+                self.send(403, {"error": "需要访问密钥，或密钥不对。去服务台复制带密钥的链接。", "code": "gateway_key_required"})
+                return False
+        return True
+
     # ---------- 输出 ----------
     def cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers",
-                         "content-type, x-sync-token, x-file-name, x-kind, ngrok-skip-browser-warning")
-        self.send_header("Access-Control-Max-Age", "86400")
+        origin = (self.headers.get("Origin") or "").rstrip("/")
+        self.send_header("Vary", "Origin")
+        if origin and origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers",
+                             "content-type, x-sync-token, x-sylva-key, x-file-name, x-kind, ngrok-skip-browser-warning")
+            self.send_header("Access-Control-Max-Age", "600")
 
     def send(self, code, data, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(data, (dict, list)):
@@ -457,6 +820,16 @@ class H(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        if "text/html" in (ctype or ""):
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
+                             "img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; "
+                             "script-src 'self' 'unsafe-inline'; connect-src 'self' https: http: ws: wss:; "
+                             "font-src 'self' data:; object-src 'none'")
+        if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https":
+            self.send_header("Strict-Transport-Security", "max-age=15552000; includeSubDomains")
         if extra:
             for k, v in extra.items():
                 self.send_header(k, v)
@@ -490,11 +863,20 @@ class H(BaseHTTPRequestHandler):
         got = self.tok(q)
         if not got:
             return None
-        if TOKEN and hmac.compare_digest(got, TOKEN):
-            return SHARED
+        if TOKEN:
+            try:
+                if hmac.compare_digest(got.encode("utf-8"), TOKEN.encode("utf-8")):
+                    return SHARED
+            except Exception:
+                pass
         s = jload(SESS, {"tokens": {}}).get("tokens", {})
-        rec = s.get(got)
+        rec = s.get(got) if isinstance(s, dict) else None
         if not rec:
+            return None
+        try:
+            if time.time() - float(rec.get("t") or 0) > SESSION_DAYS * 86400:
+                return None
+        except Exception:
             return None
         return rec.get("u")
 
@@ -504,6 +886,9 @@ class H(BaseHTTPRequestHandler):
         return ip in ("127.0.0.1", "::1", "localhost", "::ffff:127.0.0.1")
 
     def do_OPTIONS(self):
+        origin = (self.headers.get("Origin") or "").rstrip("/")
+        if origin and origin not in ALLOWED_ORIGINS:
+            return self.send(403, {"error": "origin not allowed"})
         self.send_response(204)
         self.cors()
         self.send_header("Content-Length", "0")
@@ -514,9 +899,19 @@ class H(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ GET
     def do_GET(self):
+        if len(self.path) > 4096:
+            return self.send(414, {"error": "request too long"})
         u = urlparse(self.path)
         q = parse_qs(u.query)
         path = u.path
+        public = path in ("/", "/index.html", "/logo.png", "/favicon.ico", "/version", "/ping")
+        if public:
+            if not self.rate_only("static"):
+                return
+        else:
+            bucket = "auth" if path.startswith("/auth/") else ("upload" if path == "/upload" else "api")
+            if not self.gate(q, bucket):
+                return
 
         if path == "/":
             path = "/index.html"
@@ -541,20 +936,15 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"version": 0, "sessions": [], "groups": [], "user": me,
                                        "profile": load_profile(me)})
             try:
-                with open(p["chat"], "rb") as f:
-                    raw = f.read()
+                d = jload(p["chat"], {})
                 if q.get("meta"):
-                    try:
-                        d = json.loads(raw.decode("utf-8"))
-                    except Exception:
-                        d = {}
                     return self.send(200, {"meta": True,
                                            "rev": int(d.get("rev") or d.get("version") or 0),
                                            "sessions": len(d.get("sessions") or []),
                                            "stickers": len(d.get("stickers") or [])})
-                return self.send(200, raw, "application/json; charset=utf-8")
+                return self.send(200, d, "application/json; charset=utf-8")
             except Exception as e:
-                return self.send(500, {"error": str(e)})
+                return self.send(500, {"error": "读取失败"})
 
         if path == "/auth/me":
             me = self.who(q)
@@ -631,8 +1021,9 @@ class H(BaseHTTPRequestHandler):
             try:
                 with open(full, "rb") as f:
                     data = f.read()
+                data = dec_bytes(data)
             except Exception as e:
-                return self.send(500, {"error": str(e)})
+                return self.send(500, {"error": "文件读取失败"})
             ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
             extra = None
             if not stick:
@@ -747,8 +1138,12 @@ class H(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ DELETE
     def do_DELETE(self):
+        if len(self.path) > 4096:
+            return self.send(414, {"error": "request too long"})
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if not self.gate(q, "api"):
+            return
         me = self.who(q)
         if not me:
             return self.send(401, {"error": "需要登录"})
@@ -774,8 +1169,12 @@ class H(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ PUT
     def do_PUT(self):
+        if len(self.path) > 4096:
+            return self.send(414, {"error": "request too long"})
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if not self.gate(q, "api"):
+            return
         if u.path == "/profile":
             me = self.who(q)
             if not me:
@@ -795,24 +1194,18 @@ class H(BaseHTTPRequestHandler):
         if not isinstance(d.get("sessions", []), list):
             return self.send(400, {"error": "bad payload"})
         p = paths_for(me)
-        tmp = p["chat"] + ".tmp"
-        # 每次上传都自增版本号，客户端据此判断要不要拉整份
+        # 每次上传都自增版本号，客户端据此判断要不要拉整份；落盘前按敏感文件加密
         try:
-            old = 0
+            old = int((jload(p["chat"], {}) or {}).get("rev") or 0) if os.path.exists(p["chat"]) else 0
+            d["rev"] = old + 1
             if os.path.exists(p["chat"]):
                 try:
-                    with open(p["chat"], "r", encoding="utf-8") as f:
-                        old = int((json.load(f) or {}).get("rev") or 0)
+                    os.replace(p["chat"], p["bak"])
                 except Exception:
-                    old = 0
-            d["rev"] = old + 1
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(d, f, ensure_ascii=False)
-            if os.path.exists(p["chat"]):
-                os.replace(p["chat"], p["bak"])
-            os.replace(tmp, p["chat"])
+                    pass
+            jsave(p["chat"], d)
         except Exception as e:
-            return self.send(500, {"error": str(e)})
+            return self.send(500, {"error": "保存失败"})
         # 旧客户端可能还带 profile 上来，只留账号名，Key 和头像一律丢弃
         if isinstance(d.get("profile"), dict):
             try:
@@ -823,12 +1216,17 @@ class H(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ POST
     def do_POST(self):
+        if len(self.path) > 4096:
+            return self.send(414, {"error": "request too long"})
         u = urlparse(self.path)
+        q = parse_qs(u.query)
         path = u.path
+        bucket = "auth" if path.startswith("/auth/") else ("upload" if path == "/upload" else "api")
+        if not self.gate(q, bucket):
+            return
         if path in ("/auth/register", "/auth/login", "/auth/logout", "/auth/code"):
             return self.auth_route(path)
         if path == "/dsh/ingest":
-            q = parse_qs(u.query)
             me = self.who(q)
             if not me:
                 return self.send(401, {"error": "需要登录"})
@@ -939,6 +1337,10 @@ class H(BaseHTTPRequestHandler):
                         break
                     f.write(chunk)
                     got += len(chunk)
+            with open(tmp, "rb") as f:
+                raw_up = f.read()
+            with open(tmp, "wb") as f:
+                f.write(enc_bytes(raw_up))
             os.replace(tmp, os.path.join(target, final))
         except Exception as e:
             try:
@@ -951,7 +1353,7 @@ class H(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ 账号
     def auth_route(self, path):
-        ip = self.address_string()
+        ip = self.client_ip()
         d, err = self.json_body(MAX_PROFILE)
         if err:
             return self.send(400, {"error": err})
@@ -998,6 +1400,10 @@ class H(BaseHTTPRequestHandler):
         users = db.setdefault("users", {})
 
         if path == "/auth/register":
+            ok_reg, wait_reg = rate_allow(ip, "reg")
+            if not ok_reg:
+                return self.send(429, {"error": "注册请求太频繁，稍后再试", "retry": wait_reg},
+                                 extra={"Retry-After": str(wait_reg)})
             if len(users) >= REG_MAX:
                 return self.send(429, {"error": "这台机器上的账号已满 %d 个" % REG_MAX})
             if name in users:
@@ -1026,14 +1432,21 @@ class H(BaseHTTPRequestHandler):
                     if str(v.get("email") or "").lower() == key.lower():
                         name = k
                         break
+            wait_acct = acct_wait(name)
+            if wait_acct:
+                return self.send(429, {"error": "密码错误次数过多，稍后再试", "retry": wait_acct},
+                                 extra={"Retry-After": str(wait_acct)})
             u0 = users.get(name)
             if not u0:
                 FAILS[ip] = [(rec[0] + 1 if rec else 1), time.time() + LOGIN_FAIL_WIN]
+                acct_fail(name)
                 return self.send(401, {"error": "用户名或密码不对"})
             if not hmac.compare_digest(hash_pw(pw, bytes.fromhex(u0["salt"])), u0["hash"]):
                 FAILS[ip] = [(rec[0] + 1 if rec else 1), time.time() + LOGIN_FAIL_WIN]
+                acct_fail(name)
                 return self.send(401, {"error": "用户名或密码不对"})
             FAILS.pop(ip, None)
+            acct_clear(name)
 
         s = jload(SESS, {"tokens": {}})
         t = s.setdefault("tokens", {})
@@ -1072,15 +1485,20 @@ def _exit_soon():
 class Srv(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128
 
 
 if __name__ == "__main__":
     os.makedirs(UDATA, exist_ok=True)
     os.makedirs(UP_ST, exist_ok=True)
-    print("DeepSeek Web 服务 %s 已启动" % VER)
-    print("  本机:   http://127.0.0.1:%d/" % PORT)
-    print("  账号:   设置里注册/登录；旧口令仍可用（身份 shared）")
-    srv = Srv(("0.0.0.0", PORT), H)
+    master_key()
+    migrate_secrets()
+    if REQUIRE_ACCESS_KEY:
+        access_key()          # 首次启动生成访问密钥（access.json），服务台里能查看和重新生成
+    print("Sylva 服务 %s 已启动" % VER)
+    print("  监听:   %s:%d" % (HOST, PORT))
+    print("  访问密钥: %s" % ("已启用（服务台查看）" if REQUIRE_ACCESS_KEY else "未启用"))
+    srv = Srv((HOST, PORT), H)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

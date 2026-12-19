@@ -1469,6 +1469,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         服务器地址（留空用当前地址）
       </summary>
       <input class="lgi" id="lgUrl" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="http://192.168.1.9:8123">
+      <input class="lgi" id="lgKey" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="访问密钥（服务台 → 访问密钥）">
     </details>
     <div class="lgskip" id="lgSkipRow" style="display:none"><button type="button" id="lgSkip">先不登录，只用本机</button></div>
   </form>
@@ -1729,6 +1730,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           <div class="rd">连接本地同步服务，多设备共用一份会话记录；谁最后改，谁就是最新，改完自动推给其他设备</div>
           <div class="sync-fields">
             <input class="txt" id="syncUrl" placeholder="http://192.168.1.11:8123" spellcheck="false" autocomplete="off">
+            <input class="txt" id="syncKey" placeholder="访问密钥（服务台 → 访问密钥）" spellcheck="false" autocomplete="off">
             <input class="txt" id="syncToken" placeholder="登录后自动填；也可直接填旧口令" spellcheck="false" autocomplete="off">
           </div>
           <div class="acctline">
@@ -4329,13 +4331,24 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
 
   /* ---------- 跨设备同步：读写服务端 /sync ---------- */
   var syncUrlEl = document.getElementById("syncUrl");
+  var syncKeyEl = document.getElementById("syncKey");
   var syncTokEl = document.getElementById("syncToken");
   var syncNoteEl = document.getElementById("syncNote");
   var syncAutoEl = document.getElementById("swSyncAuto");
 
   function syncCfg(){
-    if (!settings.sync || typeof settings.sync !== "object") settings.sync = { url:"", token:"", auto:true, last:"" };
+    if (!settings.sync || typeof settings.sync !== "object") settings.sync = { url:"", key:"", token:"", auto:true, last:"" };
+    if (typeof settings.sync.key !== "string") settings.sync.key = "";
     return settings.sync;
+  }
+  /* 服务器访问密钥：所有发往松笺服务端的请求都要带，防扫描、防未授权调用 */
+  function gwKey(){ return String((settings.sync && settings.sync.key) || "").trim(); }
+  function apiHdr(extra){
+    var h = {};
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) h[k] = extra[k];
+    var gk = gwKey();
+    if (gk) h["X-Sylva-Key"] = gk;
+    return h;
   }
   function syncSay(msg){ if (syncNoteEl) syncNoteEl.textContent = msg; }
   function syncEndpoint(){
@@ -4380,6 +4393,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   var lgSwitchTxtEl = document.getElementById("lgSwitchTxt");
   var lgRecentEl = document.getElementById("lgRecent");
   var lgUrlEl = document.getElementById("lgUrl");
+  var lgKeyEl = document.getElementById("lgKey");
   var lgTtlEl = document.getElementById("lgTtl");
   var lgSubEl = document.getElementById("lgSub");
   var lgSkipRowEl = document.getElementById("lgSkipRow");
@@ -4462,7 +4476,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   function lgAskMail(){
     var base = lgBase();
     if (!base) return;
-    fetch(base + "/auth/mail", { cache:"no-store" })
+    fetch(base + "/auth/mail", { cache:"no-store", headers: apiHdr() })
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){
         if (!j || j.ready !== true || lgMode !== "register") return;
@@ -4511,6 +4525,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     lgUserEl.value = (who && who !== "shared") ? who : (lgRecent()[0] || "");
     lgPassEl.value = "";
     lgUrlEl.value = String(syncCfg().url || "");
+    if (lgKeyEl) lgKeyEl.value = String(syncCfg().key || "");
     lgSkipRowEl.style.display = (/^https?:$/.test(location.protocol) || String(syncCfg().token || "").trim()) ? "none" : "";
     requestAnimationFrame(function(){ lgEl.classList.add("on"); });
     setTimeout(function(){
@@ -4529,7 +4544,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var kill = setTimeout(function(){ try { ctl.abort(); } catch(e){} }, 15000);
     return fetch(base + path, {
       method: "POST", cache: "no-store", signal: ctl.signal,
-      headers: { "Content-Type":"application/json", "ngrok-skip-browser-warning":"1" },
+      headers: apiHdr({ "Content-Type":"application/json", "ngrok-skip-browser-warning":"1" }),
       body: JSON.stringify(payload)
     }).then(function(r){
       clearTimeout(kill);
@@ -4567,6 +4582,10 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       syncCfg().url = typed;
       try { saveSettings(); } catch(e){}
     }
+    if (lgKeyEl){
+      syncCfg().key = String(lgKeyEl.value || "").trim();
+      try { saveSettings(); } catch(e){}
+    }
     if (!lgBase()){ lgErrTxt("先填服务器地址，比如 http://192.168.1.9:8123"); return; }
     lgBusy(true);
     var payload = { user:u, pass:p };
@@ -4583,7 +4602,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var base = lgBase(), tok = String(syncCfg().token || "");
     if (!base || !tok) return;
     fetch(base + "/profile", { cache:"no-store",
-      headers:{ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" } })
+      headers: apiHdr({ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" }) })
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){
         if (!j) return;
@@ -4610,8 +4629,8 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var base = lgBase(), tok = String(syncCfg().token || "");
     if (!base || !tok) return;
     fetch(base + "/profile", { method:"PUT", cache:"no-store",
-      headers:{ "Content-Type":"application/json", "X-Sync-Token": tok,
-                "ngrok-skip-browser-warning":"1" },
+      headers: apiHdr({ "Content-Type":"application/json", "X-Sync-Token": tok,
+                "ngrok-skip-browser-warning":"1" }),
       body: JSON.stringify({ userAvatar: settings.userAvatar || "", key: state.key || "" }) }).catch(function(){});
   }
   function lgPushAvatar(){ lgPushProfile(); }
@@ -4669,7 +4688,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var base = lgBase(), tok = String(syncCfg().token || "");
     if (base && tok){
       fetch(base + "/auth/logout", { method:"POST", cache:"no-store",
-        headers:{ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" } }).catch(function(){});
+        headers: apiHdr({ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" }) }).catch(function(){});
     }
     syncCfg().user = ""; syncCfg().token = ""; syncCfg().rev = 0; syncCfg().dirty = false;
     syncCfg().rsig = "";
@@ -4692,10 +4711,11 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var ctl = new AbortController();
     var kill = setTimeout(function(){ try { ctl.abort(); } catch(e){} }, 8000);
     fetch(base + "/auth/me", { cache:"no-store", signal: ctl.signal,
-      headers:{ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" } })
+      headers: apiHdr({ "X-Sync-Token": tok, "ngrok-skip-browser-warning":"1" }) })
       .then(function(r){
         clearTimeout(kill);
         if (r.status === 401){ var e = new Error("auth"); e.auth = true; throw e; }
+        if (r.status === 403){ var e3 = new Error("needkey"); e3.needKey = true; throw e3; }
         return r.json().catch(function(){ return {}; });
       })
       .then(function(j){
@@ -4712,6 +4732,10 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       })
       .catch(function(e){
         clearTimeout(kill);
+        if (e && e.needKey){
+          lgOpen("login", "服务器已启用访问密钥：到服务台复制带密钥的链接，或展开下面填访问密钥");
+          return;
+        }
         if (e && e.auth){
           syncCfg().token = ""; syncCfg().user = "";
           try { dshReset(); } catch(e3){}
@@ -4857,7 +4881,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     if (method === "GET" && !wantFull) ep += (ep.indexOf("?") < 0 ? "?" : "&") + "meta=1";
     var ctl = new AbortController();
     var kill = setTimeout(function(){ ctl.abort(); }, 20000);
-    var opt = { cache:"no-store", signal:ctl.signal, headers:{ "X-Sync-Token": tok, "ngrok-skip-browser-warning": "1" } };
+    var opt = { cache:"no-store", signal:ctl.signal, headers: apiHdr({ "X-Sync-Token": tok, "ngrok-skip-browser-warning": "1" }) };
     if (method === "PUT"){
       opt.method = "PUT";
       opt.headers["Content-Type"] = "application/json";
@@ -5069,11 +5093,13 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   function syncInitUI(){
     if (!syncUrlEl) return;
     syncUrlEl.value = syncCfg().url || "";
+    if (syncKeyEl) syncKeyEl.value = syncCfg().key || "";
     syncTokEl.value = syncCfg().token || "";
     syncUrlEl.placeholder = (location.protocol === "http:" || location.protocol === "https:")
       ? ("留空 = " + location.origin) : "http://192.168.1.11:8123";
     function syncSaveCfg(){
       syncCfg().url = syncUrlEl.value.trim();
+      if (syncKeyEl) syncCfg().key = syncKeyEl.value.trim();
       syncCfg().token = syncTokEl.value.trim();
       saveSettings();
     }
@@ -5090,6 +5116,10 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     }
     syncAutoPaintFn = syncPaintAuto;
     syncUrlEl.addEventListener("change", syncSaveCfg);    syncUrlEl.addEventListener("blur", syncSaveCfg);
+    if (syncKeyEl){
+      syncKeyEl.addEventListener("change", syncSaveCfg);
+      syncKeyEl.addEventListener("blur", syncSaveCfg);
+    }
     syncTokEl.addEventListener("change", syncSaveCfg);
     syncTokEl.addEventListener("blur", syncSaveCfg);
     document.getElementById("btnSyncNow").addEventListener("click", function(){ syncSaveCfg(); doSync(false); });
@@ -5214,7 +5244,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
     var base = dshBase(), ctl = new AbortController();
     var kill = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 12000);
     fetch(base + "/dsh/sync", { cache:"no-store", signal:ctl.signal,
-      headers:{ "X-Sync-Token": dshToken(), "ngrok-skip-browser-warning":"1" } })
+      headers: apiHdr({ "X-Sync-Token": dshToken(), "ngrok-skip-browser-warning":"1" }) })
       .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(d){
         clearTimeout(kill);
@@ -5285,6 +5315,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       x.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
       var tk = String((syncCfg() && syncCfg().token) || "").trim();
       if (tk) x.setRequestHeader("X-Sync-Token", tk);
+      if (gwKey()) x.setRequestHeader("X-Sylva-Key", gwKey());
       x.upload.onprogress = function(e){
         if (e.lengthComputable) toast("传 " + file.name + " " + Math.round(e.loaded / e.total * 100) + "%");
       };
@@ -7678,9 +7709,21 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   bindRpRange("rngHist", "vHist", "hist", function(v){ return parseInt(v, 10); });
   /* ---------------- 启动 ---------------- */
   loadSettings();
+  /* 服务台复制的链接带 #k=密钥：读一次存进本机，并从地址栏去掉 */
+  try {
+    var hk = String(location.hash || "").replace(/^#/, "");
+    if (hk){
+      var km = hk.match(/(?:^|&)(?:k|key)=([^&]+)/);
+      if (km){
+        var kv = decodeURIComponent(km[1]);
+        if (kv){ syncCfg().key = kv; saveSettings(); toast("已保存访问密钥"); }
+        try { history.replaceState(null, "", location.pathname + location.search); } catch(e){ location.hash = ""; }
+      }
+    }
+  } catch(e){}
   try {
     var vt = document.getElementById("verTag");
-    if (vt) vt.textContent = "v2.5.1";
+    if (vt) vt.textContent = "v2.6";
   } catch(e){}
   syncInitUI();
   try { lgBoot(); } catch(e){}

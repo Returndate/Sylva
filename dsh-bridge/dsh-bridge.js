@@ -45,10 +45,11 @@ function readConfig() {
   } catch (e) { /* 没有配置文件 */ }
   const server = String(args.server || process.env.SYLVA_URL || fileCfg.server || '').replace(/\/+$/, '');
   const token = String(args.token || process.env.SYLVA_TOKEN || fileCfg.token || '');
+  const key = String(args.key || process.env.SYLVA_KEY || fileCfg.key || '');
   const root = String(args.root || process.env.DSH_SESSIONS ||
     fileCfg.root || path.join(HOME, '.dsh', 'sessions'));
   const interval = Math.max(500, Number(args.interval || fileCfg.interval || 2000) || 2000);
-  return { server, token, root, interval, once: !!args.once, dryRun: !!args['dry-run'] };
+  return { server, token, key, root, interval, once: !!args.once, dryRun: !!args['dry-run'] };
 }
 
 /* 与 DSH 会话持久化一致的 zstd 帧扫描：日志由多个独立帧拼接而成。 */
@@ -271,17 +272,22 @@ function saveCache(cacheFile, cache) {
   try { fs.writeFileSync(cacheFile, JSON.stringify(cache)); } catch (e) { /* 缓存写失败不影响同步 */ }
 }
 
-async function push(server, token, sessions) {
+async function push(server, token, sessions, key) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Sync-Token': token,
+    'ngrok-skip-browser-warning': '1',
+  };
+  if (key) headers['X-Sylva-Key'] = key;
   const res = await fetch(server + '/dsh/ingest', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Sync-Token': token,
-      'ngrok-skip-browser-warning': '1',
-    },
+    headers,
     body: JSON.stringify({ sessions }),
   });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 200));
+  }
   return res.json();
 }
 
@@ -316,7 +322,7 @@ async function scanAndPush(cfg, cacheFile) {
     }
     return;
   }
-  const r = await push(cfg.server, cfg.token, changed);
+  const r = await push(cfg.server, cfg.token, changed, cfg.key);
   saveCache(cacheFile, cache);
   console.log('[bridge] 推送 ' + changed.length + ' 个会话，服务端 rev=' + r.rev + '，共 ' + r.count);
 }
