@@ -5,7 +5,7 @@ import json, os, re, shutil, socket, subprocess, sys, threading, time, ast, hash
 import urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VER = 15
+VER = 14
 RES = os.path.dirname(os.path.abspath(__file__))
 IS_MAC = sys.platform == "darwin"
 SUPPORT = (os.path.expanduser("~/Library/Application Support/DeepSeekServer") if IS_MAC

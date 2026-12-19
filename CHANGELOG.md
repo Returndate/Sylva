@@ -11,7 +11,7 @@
 - Mac 服务台新增「访问密钥」卡片（显示 / 复制 / 重新生成），复制外网网址时自动附带 `#k=`。
 - 前端登录页 / 设置页新增访问密钥输入，所有发往松笺服务端的请求自动携带；支持从 URL `#k=` 读取并保存。
 - DSH 桥接新增 `--key` / `SYLVA_KEY`。
-- 详见 `docs/SECURITY.md`。
+- 更新包包含 `server.py`、`index.html`、`console.py`、`dashboard.html`。从旧版升级后请在 Mac 终端执行一次 `pkill -f console.py`，再重新打开 DeepSeek Server App，让新服务台加载「访问密钥」卡片；之后打开服务台复制带 `#k=` 的网址。
 
 ## v2.5.1（2026-12-20）
 

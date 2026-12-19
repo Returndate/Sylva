@@ -784,7 +784,9 @@ class H(BaseHTTPRequestHandler):
         if FORCE_HTTPS and not self.local_only() and (self.headers.get("X-Forwarded-Proto") or "").lower() != "https":
             self.send(403, {"error": "请通过 HTTPS 访问", "code": "https_required"})
             return False
-        if REQUIRE_ACCESS_KEY:
+        # 服务台管理接口只在本机回环地址可用；本机控制台升级期间允许不带访问密钥
+        need_key = REQUIRE_ACCESS_KEY and not (self.local_only() and self.path.startswith("/admin/"))
+        if need_key:
             got = (self.headers.get("X-Sylva-Key") or (q.get("k") or [""])[0] or "").strip()
             try:
                 ok_key = bool(got) and hmac.compare_digest(got.encode("utf-8"), access_key().encode("utf-8"))
