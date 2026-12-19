@@ -2037,9 +2037,9 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
             </div>
           </div>
           <div class="row">
-            <div class="rl"><div class="rt">单次回复最长</div><div class="rd">一次最多写多少字；日常聊天 1200 够用</div></div>
+            <div class="rl"><div class="rt">单次回复最长</div><div class="rd">一次最多写多少字；日常聊天 1200 够用，写长文可拉到 16K（官方上限更高）</div></div>
             <div class="num">
-              <input type="range" class="rng" id="rngMaxTok" min="128" max="4096" step="64" value="1200">
+              <input type="range" class="rng" id="rngMaxTok" min="128" max="16384" step="128" value="1200">
               <span class="rngval" id="vMaxTok">1200</span>
             </div>
           </div>
@@ -2068,7 +2068,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
           <div class="row" style="display:block">
             <div class="rl">
               <div class="rt">自由发挥程度</div>
-              <div class="rd" id="tuneTempNote">越高越有想象力，越低越稳；拿不准就保持预设数值</div>
+              <div class="rd" id="tuneTempNote">越高越有想象力，越低越稳；拿不准就保持预设数值。输入框旁的「思考程度」开着时官方会忽略这个数值，设成「关闭」后生效</div>
             </div>
             <div class="num" style="margin-top:8px">
               <input type="range" class="rng" id="tuneTemp" min="0" max="1.6" step="0.05" value="1.2">
@@ -6120,6 +6120,15 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
         if (noteEl) noteEl.textContent = "自动更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12:false });
       }).catch(function(){});
   }
+  function apiUserId(){
+    /* 给 DeepSeek 的匿名用户标记：同一账号的缓存/调度隔离，不含隐私信息 */
+    try {
+      var who = String((settings.sync && settings.sync.user) || "local");
+      var h = 2166136261;
+      for (var i = 0; i < who.length; i++){ h ^= who.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return "sylva-" + (h >>> 0).toString(16);
+    } catch(e){ return "sylva-local"; }
+  }
   function estTok(str){
     str = String(str || "");
     var cjk = (str.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g) || []).length;
@@ -6191,13 +6200,17 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
       stream: true
     };
     if (!rd.custom) body.stream_options = { include_usage: true };
+    var thinkOff = true;
     if (!rd.custom){
       var lv = (params && params.think) ? params.think : (settings.thinkLevel || "off");
       body.thinking = { type: lv === "off" ? "disabled" : "enabled" };
       if (lv !== "off") body.reasoning_effort = lv;
+      thinkOff = lv === "off";
+      /* 官方文档：思考模式下 temperature 不生效，关掉思考后才使用；user_id 用于缓存/调度隔离 */
+      body.user_id = apiUserId();
     }
     if (params){
-      if (typeof params.temperature === "number") body.temperature = params.temperature;
+      if (typeof params.temperature === "number" && (rd.custom || thinkOff || !body.thinking)) body.temperature = params.temperature;
       if (typeof params.top_p === "number") body.top_p = params.top_p;
       if (typeof params.max_tokens === "number") body.max_tokens = params.max_tokens;
     }
@@ -7890,7 +7903,7 @@ html[data-theme] .composer,html[data-theme] .side{will-change:auto}
   } catch(e){}
   try {
     var vt = document.getElementById("verTag");
-    if (vt) vt.textContent = "v2.6";
+    if (vt) vt.textContent = "v2.7";
   } catch(e){}
   syncInitUI();
   try { lgBoot(); } catch(e){}
