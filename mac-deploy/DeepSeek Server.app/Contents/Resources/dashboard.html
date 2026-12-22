@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>服务台 · DeepSeek</title>
+<style>
+:root{
+  --bg:#151517; --side:#19191B; --card:#2C2C2E; --card-hi:#2E2E30;
+  --ink:#F2F3F6; --ink-2:#C9CBD1; --ink-3:#9A9A9E;
+  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.1);
+  --hover:rgba(255,255,255,.06); --hover-2:rgba(255,255,255,.1);
+  --menu-bg:#26262A; --panel:#232326; --code-bg:#252528;
+  --accent:#5A78F7; --ok:#3DD68C; --warn:#E8B34A; --bad:#FF7A7A;
+  --e-out:cubic-bezier(.16,1,.3,1);
+}
+html[data-theme="light"]{
+  --bg:#F4F4F6; --side:#ECECEF; --card:#FFFFFF; --card-hi:#FAFAFC;
+  --ink:#17181C; --ink-2:#4A4C53; --ink-3:#7B7E86;
+  --line:rgba(0,0,0,.08); --line-2:rgba(0,0,0,.13);
+  --hover:rgba(0,0,0,.045); --hover-2:rgba(0,0,0,.08);
+  --menu-bg:#FFFFFF; --panel:#FFFFFF; --code-bg:#EFEFF3;
+  --ok:#128A55; --warn:#94651A; --bad:#C22F2C;
+  --accent:#3B54C4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5;padding:0 0 40px;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(52% 42% at 50% -8%,rgba(90,120,247,.16),transparent 70%),
+    radial-gradient(34% 30% at 92% 104%,rgba(90,120,247,.07),transparent 72%);
+}
+.wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;gap:12px;padding:22px 0 18px;flex-wrap:wrap}
+.mark{
+  width:36px;height:36px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;
+  background:linear-gradient(150deg,#6C86FF,#3F55D6);color:#fff;font-weight:700;font-size:16px;
+  box-shadow:0 6px 18px rgba(90,120,247,.28);
+}
+.ttl{font-size:16.5px;font-weight:600;letter-spacing:.2px}
+.sub{font-size:12px;color:var(--ink-3);margin-top:2px}
+.top .sp{flex:1}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;
+  border:1px solid var(--line-2);font-size:12.5px;color:var(--ink-2);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ink-3);flex:0 0 auto}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(61,214,140,.16)}
+.dot.off{background:var(--bad);box-shadow:0 0 0 3px rgba(255,122,122,.14)}
+.ibtn{
+  -webkit-appearance:none;appearance:none;height:30px;width:30px;border-radius:9px;border:1px solid var(--line-2);
+  background:transparent;color:var(--ink-2);cursor:pointer;display:grid;place-items:center;font:inherit;
+}
+.ibtn:hover{background:var(--hover);color:var(--ink)}
+.ibtn svg{width:16px;height:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid .wide{grid-column:1 / -1}
+@media (max-width:760px){ .grid{grid-template-columns:1fr} .grid .wide{grid-column:auto} }
+.card{
+  position:relative;border:1px solid var(--line-2);border-radius:16px;padding:16px 18px;
+  background:var(--panel);overflow:hidden;
+}
+.card h2{margin:0 0 3px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h2 .tag{font-size:11px;font-weight:500;color:var(--ink-3);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px}
+.card .note{margin:0 0 14px;font-size:12px;color:var(--ink-3);line-height:1.55}
+.kv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.kv:first-of-type{border-top:0}
+.kv .k{color:var(--ink-3);font-size:12.5px;min-width:76px}
+.kv .v{color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kv .v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.kv .sp{flex:1}
+.mini{
+  -webkit-appearance:none;appearance:none;height:25px;padding:0 9px;border-radius:7px;border:1px solid var(--line-2);
+  background:transparent;color:var(--ink-2);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap;
+}
+.mini:hover{background:var(--hover);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.btn{
+  -webkit-appearance:none;appearance:none;height:34px;padding:0 16px;border-radius:9px;
+  border:1px solid var(--line-2);background:transparent;color:var(--ink);font:inherit;font-size:13px;
+  cursor:pointer;transition:background .16s,border-color .16s,opacity .16s;
+}
+.btn:hover{background:var(--hover)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.pri{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.big{height:44px;font-size:14px;font-weight:600;flex:1;min-width:140px}
+.btn.danger{color:var(--bad);border-color:rgba(255,122,122,.32);background:transparent}
+html[data-theme="light"] .btn.danger{border-color:rgba(194,47,44,.28)}
+.tun{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tun .state{font-size:12.5px;color:var(--ink-3)}
+.urlbox{
+  margin-top:12px;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;
+  border:1px dashed var(--line-2);background:var(--code-bg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12.5px;color:var(--ink-2);word-break:break-all;
+}
+.urlbox b{font-weight:500;color:var(--ink);font-size:12px;line-height:1.5}
+.hint{
+  margin-top:12px;font-size:12px;line-height:1.6;color:var(--ink-3);
+  padding:10px 12px;border-radius:10px;background:var(--hover);
+}
+.hint b{color:var(--ink-2);font-weight:500}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{
+  text-align:left;font-weight:500;color:var(--ink-3);font-size:11.5px;padding:0 8px 8px 0;
+  border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.tbl td{padding:9px 8px 9px 0;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .who{color:var(--ink);font-weight:500}
+.tbl .badge{font-size:10.5px;color:var(--ink-3);border:1px solid var(--line-2);border-radius:5px;padding:0 5px;margin-left:5px}
+.tbl .yes{color:var(--ok)}
+.tbl .no{color:var(--ink-3)}
+.empty{padding:18px 0;text-align:center;color:var(--ink-3);font-size:12.5px}
+.f{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.in{
+  flex:1;min-width:200px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line-2);
+  background:var(--card-hi);color:var(--ink);font:inherit;font-size:13px;outline:none;
+}
+.in:focus{border-color:var(--accent)}
+.in::placeholder{color:var(--ink-3);opacity:.7}
+.sw{position:relative;width:42px;height:24px;border-radius:12px;border:1px solid var(--line-2);background:transparent;cursor:pointer;flex:0 0 auto}
+.sw i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--ink-3);transition:transform .2s var(--e-out),background .2s}
+.sw.on{background:rgba(90,120,247,.2);border-color:rgba(90,120,247,.5)}
+.sw.on i{transform:translateX(18px);background:var(--accent)}
+.meter{margin-top:4px}
+.meter .m1{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3);margin-bottom:5px}
+.meter .bar{height:5px;border-radius:3px;background:var(--hover-2);overflow:hidden}
+.meter .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#6C86FF,#5A78F7);width:0;transition:width .4s var(--e-out)}
+.logbox{
+  margin:0;padding:12px 13px;border-radius:10px;background:var(--code-bg);border:1px solid var(--line);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.6;
+  color:var(--ink-2);max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all;
+}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,10px);opacity:0;pointer-events:none;
+  background:var(--menu-bg);border:1px solid var(--line-2);color:var(--ink);font-size:12.5px;
+  padding:9px 15px;border-radius:10px;z-index:99;max-width:min(560px,90vw);
+  box-shadow:0 14px 34px rgba(0,0,0,.34);transition:opacity .2s,transform .26s var(--e-out);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.res{margin-top:11px;font-size:12.5px;color:var(--ink-2);line-height:1.7}
+.res .li{display:flex;gap:8px;align-items:baseline}
+.res .li .nm{color:var(--ink);min-width:110px}
+.res .ok{color:var(--ok)}
+.res .bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="mark">D</div>
+    <div>
+      <div class="ttl">DeepSeek 服务台</div>
+      <div class="sub" id="subline">本机控制台 · 只接受本机操作</div>
+    </div>
+    <span class="sp"></span>
+    <span class="pill"><span class="dot" id="sDot"></span><span id="sText">检查中</span></span>
+    <button class="ibtn" id="themeBtn" title="切换浅色 / 深色">
+      <svg viewBox="0 0 24 24"><path id="themeIcon" d="M20 14.4a8.2 8.2 0 0 1-10.4-10.4 8.4 8.4 0 1 0 10.4 10.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>服务状态 <span class="tag" id="verTag">v13</span></h2>
+      <p class="note">本机网页服务，手机在同一个网络里用它同步会话和表情。</p>
+      <div class="kv"><span class="k">监听端口</span><span class="v mono" id="vPort">—</span><span class="sp"></span><span class="v" id="vPid" style="color:var(--ink-3);font-size:11.5px"></span></div>
+      <div class="kv"><span class="k">局域网地址</span><span class="v mono" id="vLan">—</span><span class="sp"></span><button class="mini" data-copy="lan">复制</button></div>
+      <div class="kv"><span class="k">服务版本</span><span class="v" id="vServerVer">—</span></div>
+      <div class="kv"><span class="k">数据目录</span><span class="v mono" id="vDir" style="color:var(--ink-3);font-size:11.5px">—</span></div>
+      <div class="row">
+        <button class="btn pri" id="btnStart">启动服务</button>
+        <button class="btn" id="btnStop">停止</button>
+        <button class="btn" id="btnRestart">重启</button>
+      </div>
+      <div class="hint">同一 Wi-Fi 下手机用上面那个局域网地址；出门在外用右边的外网地址。两套方式通向同一份数据。</div>
+    </section>
+
+    <section class="card">
+      <h2>缓存与内存 <span class="tag" id="memTag">—</span></h2>
+      <p class="note">服务端常驻内存与可清理的项目。内存超过软上限会自动清缓存，超过硬上限会退出并由控制台自动拉起。</p>
+      <div class="kv"><span class="k">内存占用 RSS</span><span class="v mono" id="mRss">—</span><span class="sp"></span><span class="v" id="mThreads" style="color:var(--ink-3);font-size:11.5px"></span></div>
+      <div class="kv"><span class="k">活跃连接</span><span class="v" id="mConn">—</span></div>
+      <div class="kv"><span class="k">运行缓存</span><span class="v" id="mCaches">—</span></div>
+      <div class="kv"><span class="k">临时文件</span><span class="v" id="mTemp">—</span></div>
+      <div class="kv"><span class="k">回收站</span><span class="v" id="mTrash">—</span><span class="sp"></span><span class="v" id="mLogs" style="color:var(--ink-3);font-size:11.5px"></span></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn" id="btnGc">释放内存</button>
+        <button class="btn" id="btnClearCaches">清理缓存记录</button>
+        <button class="btn" id="btnCleanTemp">清理临时文件</button>
+        <button class="btn" id="btnEmptyTrash">清空回收站</button>
+        <button class="btn" id="btnCleanLogs">清空日志</button>
+        <button class="btn" id="btnCleanAll">一键清理</button>
+      </div>
+      <div class="f" style="margin-top:10px">
+        <input class="in" id="memSoft" type="number" min="0" max="65536" placeholder="软上限 MB">
+        <input class="in" id="memHard" type="number" min="0" max="65536" placeholder="硬上限 MB">
+        <button class="btn" id="btnMemSave">保存上限</button>
+      </div>
+      <div class="hint">软上限默认 512 MB，超过后自动清理内存缓存；硬上限默认 1024 MB，超过后服务退出、控制台 10 秒内自动重新拉起。填 0 表示关闭。清理只会删除临时文件、回收站、日志和运行缓存，聊天记录、表情、附件、账号和密钥不受影响。</div>
+    </section>
+
+    <section class="card">
+      <h2>外网访问 <span class="tag">一键隧道</span></h2>
+      <p class="note">cloudflared 已经随 App 打包，点一下就能出门用，不用另外下载。打开 App 默认也会自动开好。</p>
+      <div class="tun">
+        <button class="btn pri big" id="btnTun">开启外网</button>
+        <span class="state" id="tunState">未开启</span>
+      </div>
+      <div class="urlbox" id="urlBox" style="display:none">
+        <b id="tunUrl"></b><span style="flex:1"></span>
+        <button class="mini" data-copy="tun">复制网址</button>
+      </div>
+      <div class="kv"><span class="k">打开 App 就自动开外网</span><span class="sp"></span><button class="sw on" id="swTun"><i></i></button></div>
+      <div class="hint">
+        <b>别人怎么用：</b>把上面这个网址发给他，他打开就是登录页，注册一个自己的账号即可。<b>每个账号只看得见自己的会话、收藏和文件</b>，你的聊天记录他碰不到，服务器上也没有“管理员能翻别人聊天”的入口。<br>
+        <b>安全：</b>隧道只指向 <b>8123</b> 的网页，服务台（8899）和数据文件从外面进不来；网页要账号密码和下面的访问密钥。复制网址时会自动带上 <b>#k=</b>，网页打开后密钥会自动保存并从地址栏消失。链接在隧道重开后会变，不用时点关闭即可。
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>访问密钥 <span class="tag on">必需</span></h2>
+      <p class="note">网页端所有接口都必须带这把密钥，没有它连登录页都发不出请求。它能挡掉扫描器和大部分未授权调用，并配合服务端限速、错误封锁一起用。</p>
+      <div class="f">
+        <input class="in mono" id="accessKey" readonly spellcheck="false" autocomplete="off">
+        <button class="btn" id="btnCopyKey">复制</button>
+        <button class="btn" id="btnRotateKey">重新生成</button>
+      </div>
+      <div class="hint">重新生成后旧设备立即失效，需要重新打开带密钥的链接或在登录页填写新密钥。密钥文件只在这台 Mac 上，权限 600。</div>
+    </section>
+
+    <section class="card wide">
+      <h2>账号与数据 <span class="tag" id="accTag">0 个</span></h2>
+      <p class="note">每个账号各一份会话、收藏表情、上传文件；API Key 和名字头像也存在服务端，登录就自动带下来。</p>
+      <table class="tbl">
+        <thead><tr><th>账号</th><th>会话</th><th>表情</th><th>文件</th><th>占用</th><th>API Key</th><th>资料更新</th></tr></thead>
+        <tbody id="accRows"><tr><td colspan="7"><div class="empty">读取中…</div></td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>邮箱验证 <span class="tag" id="mailTag">未配置</span></h2>
+      <p class="note">配一个能发信的邮箱，新账号注册时会发 6 位验证码证明邮箱是真的。不配也能注册，只是不验证。</p>
+      <div class="f" style="flex-direction:column;align-items:stretch;gap:8px">
+        <input class="in" id="mailAddr" placeholder="发信邮箱，比如 noreply@qq.com" spellcheck="false" autocomplete="off">
+        <input class="in" id="mailPass" type="password" placeholder="邮箱授权码（不是登录密码）" autocomplete="new-password">
+      </div>
+      <div class="kv"><span class="k" id="mailHost">服务器自动识别</span><span class="sp"></span><span class="v" id="mailFrom">—</span></div>
+      <div class="row">
+        <button class="btn pri" id="btnMailSave">保存</button>
+        <button class="btn" id="btnMailTest">发测试信</button>
+        <button class="btn" id="btnMailOff">关闭</button>
+      </div>
+      <div class="hint">QQ 邮箱：网页版 设置 → 账户 → 开启 SMTP 服务，拿到一串授权码；163 / 126 / Gmail / Outlook / iCloud 同理。授权码只存在这台 Mac 上（mail.json，仅本人可读）。</div>
+    </section>
+
+    <section class="card">
+      <h2>更新 <span class="tag" id="updTag">手动</span></h2>
+      <p class="note">把新的下载链接粘进来，服务台自己校验、替换、重启。只认 server.py / index.html / dashboard.html / console.py / logo.png。GitHub 链接握手失败时会自动尝试 jsDelivr 镜像。</p>
+      <div class="f">
+        <input class="in" id="updUrl" placeholder="https://aka.doubaocdn.com/s/xxxx" spellcheck="false" autocomplete="off">
+        <button class="btn pri" id="btnUpd">更新</button>
+      </div>
+      <div class="res" id="updRes"></div>
+      <div class="hint">旧文件备份到 <b>_update_bak</b>；链接里的 .py 先做语法检查，不通过不动手；改到控制台自己时，重开一次 App 才生效。</div>
+    </section>
+
+    <section class="card">
+      <h2>本机</h2>
+      <p class="note">Mac 长时间当服务器时用的几个开关。</p>
+      <div class="kv"><span class="k">合盖不休眠</span><span class="sp"></span><button class="sw" id="swLid"><i></i></button></div>
+      <div class="kv"><span class="k">充电限 80%</span><span class="sp"></span><button class="sw" id="swBat"><i></i></button></div>
+      <div class="kv"><span class="k">开机自启</span><span class="sp"></span><button class="sw" id="swAuto"><i></i></button></div>
+      <div class="meter">
+        <div class="m1"><span>内存</span><span id="mMem">—</span></div>
+        <div class="bar"><i id="bMem"></i></div>
+      </div>
+      <div class="meter" style="margin-top:12px">
+        <div class="m1"><span>磁盘</span><span id="mDisk">—</span></div>
+        <div class="bar"><i id="bDisk"></i></div>
+      </div>
+      <div class="kv" style="margin-top:6px"><span class="k">CPU / GPU</span><span class="v" id="vCpu">—</span></div>
+    </section>
+
+    <section class="card wide">
+      <h2>运行日志 <span class="tag">最近 6KB</span></h2>
+      <p class="note">服务端最后一段输出，排错用。</p>
+      <pre class="logbox" id="log">（空）</pre>
+      <div class="row"><button class="btn" id="btnLog">刷新日志</button></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var S = { status:null, tunnelUrl:"", accessKey:"", maint:null };
+  var el = function(id){ return document.getElementById(id); };
+  var toastT = 0;
+  function toast(msg){
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toastT);
+    toastT = setTimeout(function(){ t.classList.remove("on"); }, 2800);
+  }
+  function fmtBytes(n){
+    n = Number(n) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(0) + " KB";
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+    return (n / 1073741824).toFixed(2) + " GB";
+  }
+  function fmtSpan(sec){
+    sec = Number(sec) || 0;
+    if (sec < 60) return sec + " 秒";
+    if (sec < 3600) return Math.floor(sec / 60) + " 分钟";
+    return (sec / 3600).toFixed(1) + " 小时";
+  }
+  function fmtTime(ts){
+    if (!ts) return "—";
+    var d = new Date(Number(ts) * 1000);
+    var p = function(n){ return n < 10 ? "0" + n : n; };
+    return d.getFullYear() + "/" + p(d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]; }); }
+
+  var THEME = "ds_console_theme";
+  function applyTheme(t){
+    document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
+    try { localStorage.setItem(THEME, t); } catch(e){}
+    el("themeIcon").setAttribute("d", t === "light"
+      ? "M12 4.4v2.6M12 17v2.6M20.6 12h-2.6M6 12H3.4M18.1 5.9l-1.9 1.9M7.8 16.2l-1.9 1.9M18.1 18.1l-1.9-1.9M7.8 7.8l-1.9-1.9"
+      : "M20 14.4a8.2 8.2 0 0 1-10.4-10.4 8.4 8.4 0 1 0 10.4 10.4z");
+  }
+  try { applyTheme(localStorage.getItem(THEME) || "dark"); } catch(e){ applyTheme("dark"); }
+  el("themeBtn").addEventListener("click", function(){
+    applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light");
+  });
+
+  function paint(st){
+    S.status = st;
+    el("verTag").textContent = "v" + st.ver;
+    el("subline").textContent = "本机控制台 · " + (st.server ? "服务运行中" : "服务未运行");
+    el("sDot").className = "dot " + (st.server ? "on" : "off");
+    el("sText").textContent = st.server ? "服务运行中" : "服务已停止";
+    el("vPort").textContent = ":" + st.port;
+    el("vPid").textContent = st.serverPid ? ("pid " + st.serverPid) : "";
+    el("vLan").textContent = st.lan + ":" + st.port;
+    el("vServerVer").textContent = st.serverVer ? ("v" + st.serverVer) : "—";
+    el("vDir").textContent = st.support || "";
+    el("btnStart").disabled = !!st.server;
+    el("btnStop").disabled = !st.server;
+
+    var t = st.tunnel || {};
+    var on = !!t.on && !!t.url;
+    el("btnTun").textContent = on ? "关闭外网" : "开启外网";
+    el("btnTun").classList.toggle("danger", on);
+    el("btnTun").classList.toggle("pri", !on);
+    el("tunState").textContent = on
+      ? ("已开启 · " + fmtSpan(Math.max(1, Date.now() / 1000 - (t.since || 0))) + (t.err ? " · " + t.err : ""))
+      : (t.hasBin ? "未开启" : "没找到 cloudflared");
+    S.tunnelUrl = t.url || "";
+    el("urlBox").style.display = t.url ? "flex" : "none";
+    el("tunUrl").textContent = t.url || "";
+    el("swTun").classList.toggle("on", t.auto !== false);
+    el("btnTun").disabled = !t.hasBin && !on;
+
+    var mem = st.mem || [0, 0];
+    var pct = mem[1] ? Math.round(mem[0] / mem[1] * 100) : 0;
+    el("mMem").textContent = mem[1] ? (fmtBytes(mem[0]) + " / " + fmtBytes(mem[1]) + " · " + pct + "%") : "—";
+    el("bMem").style.width = pct + "%";
+    var dk = st.disk || [0, 0];
+    var dp = dk[1] ? Math.round((dk[1] - dk[0]) / dk[1] * 100) : 0;
+    el("mDisk").textContent = dk[1] ? ("已用 " + fmtBytes(dk[1] - dk[0]) + " · " + dp + "%") : "—";
+    el("bDisk").style.width = dp + "%";
+    var cpu = (st.cpu === null || st.cpu === undefined) ? "—" : Math.round(st.cpu) + "%";
+    var gpu = (st.gpu === null || st.gpu === undefined) ? "—" : st.gpu + "%";
+    el("vCpu").textContent = cpu + " / " + gpu;
+
+    var sw = st.switches || {};
+    el("swLid").classList.toggle("on", !!sw.lid);
+    el("swBat").classList.toggle("on", !!sw.battery);
+    el("swAuto").classList.toggle("on", !!sw.auto);
+  }
+  function pull(){
+    fetch("/api/status", { cache:"no-store" }).then(function(r){ return r.json(); }).then(paint)
+      .catch(function(){ el("sDot").className = "dot off"; el("sText").textContent = "控制台没响应"; });
+  }
+  function post(path, body){
+    return fetch(path, { method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
+                         body: JSON.stringify(body || {}) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (j.status) paint(j.status); return j; })
+      .catch(function(e){ toast("操作失败：" + e.message); return {}; });
+  }
+
+  function paintMaint(m){
+    if (!m || !m.ok) return;
+    S.maint = m;
+    el("memTag").textContent = m.rss_mb + " MB";
+    el("mRss").textContent = m.rss_mb + " MB";
+    el("mThreads").textContent = "线程 " + m.threads;
+    el("mConn").textContent = m.active_conn + " / " + m.max_concurrent;
+    var c = m.caches || {};
+    el("mCaches").textContent = "限速记录 " + (c.rate_limits || 0) + " · 错误记录 " + (c.gate_fails || 0) +
+      " · 验证码 " + (c.codes || 0) + " · 登录失败 " + (c.login_fails || 0);
+    el("mTemp").textContent = ((m.temp && m.temp.count) || 0) + " 个 · " + fmtBytes(m.temp && m.temp.bytes);
+    el("mTrash").textContent = ((m.trash && m.trash.count) || 0) + " 个 · " + fmtBytes(m.trash && m.trash.bytes);
+    el("mLogs").textContent = "日志 " + fmtBytes(m.logs_bytes || 0);
+    if (document.activeElement !== el("memSoft")) el("memSoft").value = m.mem_soft_mb;
+    if (document.activeElement !== el("memHard")) el("memHard").value = m.mem_hard_mb;
+  }
+  function pullMaint(){
+    fetch("/api/maintenance", { cache:"no-store" }).then(function(r){ return r.json(); }).then(paintMaint).catch(function(){});
+  }
+  function doMaint(action){
+    toast("正在清理…");
+    post("/api/maintenance", { action:action }).then(function(j){
+      if (j && j.ok !== false){ paintMaint(j); toast(j.msg || "已清理"); }
+      else toast((j && (j.msg || j.error)) || "操作失败");
+      pull(); pullAcc();
+    });
+  }
+  [["btnGc","gc"],["btnClearCaches","clear_caches"],["btnCleanTemp","clean_temp"],
+   ["btnEmptyTrash","empty_trash"],["btnCleanLogs","clean_logs"],["btnCleanAll","all"]].forEach(function(p){
+    el(p[0]).addEventListener("click", function(){
+      if ((p[1] === "empty_trash" || p[1] === "clean_logs" || p[1] === "all") &&
+          !confirm(p[1] === "all" ? "将清理临时文件、回收站、日志和运行缓存，确定？" : "确定清理？清理后不可恢复。")) return;
+      doMaint(p[1]);
+    });
+  });
+  el("btnMemSave").addEventListener("click", function(){
+    var soft = parseInt(el("memSoft").value || "0", 10), hard = parseInt(el("memHard").value || "0", 10);
+    post("/api/memory", { soft:soft, hard:hard }).then(function(j){
+      toast((j && j.msg) || (j && j.ok ? "已保存" : "保存失败"));
+      pullMaint();
+    });
+  });
+
+  function pullAcc(){
+    fetch("/api/accounts", { cache:"no-store" }).then(function(r){ return r.json(); }).then(function(j){
+      var rows = j.accounts || [];
+      el("accTag").textContent = rows.length + " 个";
+      var tb = el("accRows");
+      if (!rows.length){
+        tb.innerHTML = '<tr><td colspan="7"><div class="empty">还没有账号：在网页端登录页注册一个</div></td></tr>';
+        return;
+      }
+      tb.innerHTML = rows.map(function(a){
+        var name = a.user === "shared" ? "旧口令" : a.user;
+        return '<tr>'
+          + '<td class="who">' + esc(name) + (a.owner ? '<span class="badge">主账号</span>' : '')
+          + (a.email ? '<div class="sub">' + esc(a.email) + (a.verified ? ' · 已验证' : '') + '</div>' : '')
+          + '</td>'
+          + '<td>' + a.sessions + '</td>'
+          + '<td>' + a.stickers + '</td>'
+          + '<td>' + a.files + '</td>'
+          + '<td>' + fmtBytes(a.bytes) + '</td>'
+          + '<td>' + (a.hasKey ? '<span class="yes">已保存</span>' : '<span class="no">没有</span>') + '</td>'
+          + '<td style="color:var(--ink-3)">' + (a.profileAt ? fmtTime(a.profileAt / 1000) : "—") + '</td>'
+          + '</tr>';
+      }).join("");
+    }).catch(function(){});
+  }
+
+  function copyText(text){
+    var done = function(){ toast("已复制"); };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
+    } else fallback(text, done);
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-copy]");
+    if (!b) return;
+    var kind = b.getAttribute("data-copy");
+    var text = kind === "lan" ? el("vLan").textContent : S.tunnelUrl;
+    if (!text || text === "—"){ toast("还没有可复制的地址"); return; }
+    var full = kind === "lan" ? ("http://" + text) : text;
+    if (S.accessKey) full += "#k=" + encodeURIComponent(S.accessKey);
+    var done = function(){ toast("已复制"); };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(full).then(done, function(){ fallback(full, done); });
+    } else fallback(full, done);
+  });
+  function fallback(text, done){
+    var t = document.createElement("textarea");
+    t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); done(); } catch(e){ toast("复制失败，手动选中吧"); }
+    document.body.removeChild(t);
+  }
+
+  el("btnStart").addEventListener("click", function(){
+    this.disabled = true;
+    post("/api/server", { action:"start" }).then(function(j){ toast(j.msg || "已启动"); pullAcc(); });
+  });
+  el("btnStop").addEventListener("click", function(){
+    if (!confirm("停止后所有设备都同步不了，确定？")) return;
+    post("/api/server", { action:"stop" }).then(function(j){ toast(j.msg || "已停止"); });
+  });
+  el("btnRestart").addEventListener("click", function(){
+    post("/api/server", { action:"restart" }).then(function(j){ toast(j.msg || "已重启"); });
+  });
+  el("btnTun").addEventListener("click", function(){
+    var on = S.status && S.status.tunnel && S.status.tunnel.on;
+    var self = this;
+    self.disabled = true;
+    toast(on ? "正在关闭隧道…" : "正在申请地址，最多等 20 秒…");
+    post("/api/tunnel", { action: on ? "stop" : "start" }).then(function(j){
+      self.disabled = false;
+      toast(j.msg || (on ? "已关闭" : "已开启"));
+    });
+  });
+  [["swLid","lid"],["swBat","battery"],["swAuto","auto"]].forEach(function(p){
+    el(p[0]).addEventListener("click", function(){
+      var on = !this.classList.contains("on");
+      post("/api/switch", { name:p[1], on:on }).then(function(j){ if (j.msg && j.msg !== "ok") toast(j.msg); });
+    });
+  });
+  el("swTun").addEventListener("click", function(){
+    var on = !this.classList.contains("on");
+    post("/api/tunnel", { action:"auto", on:on }).then(function(j){ toast(j.msg || "已切换"); });
+  });
+
+  el("btnUpd").addEventListener("click", function(){
+    var url = el("updUrl").value.trim();
+    if (!url){ toast("先粘一个下载链接"); return; }
+    var self = this;
+    self.disabled = true;
+    el("updRes").innerHTML = '<span style="color:var(--ink-3)">正在下载并校验…</span>';
+    toast("开始更新，服务会重启一下");
+    post("/api/update", { url:url }).then(function(j){
+      self.disabled = false;
+      if (!j.ok){
+        el("updRes").innerHTML = '<div class="li"><span class="bad">失败</span><span>' + esc(j.msg || "未知错误") + '</span></div>';
+        toast(j.msg || "更新失败");
+        return;
+      }
+      var lines = (j.files || []).map(function(f){
+        return '<div class="li"><span class="ok">已替换</span><span class="nm">' + esc(f.name) + '</span><span>'
+          + fmtBytes(f.size) + (f.ver ? (' · v' + f.ver) : '') + '</span></div>';
+      }).join("");
+      var notes = (j.notes || []).map(function(n){
+        return '<div class="li"><span style="color:var(--ink-3)">提示</span><span>' + esc(n) + '</span></div>';
+      }).join("");
+      el("updRes").innerHTML = lines + notes;
+      toast(j.msg || "更新完成");
+      setTimeout(function(){ pull(); pullAcc(); }, 900);
+    });
+  });
+
+  function pullMail(){
+    fetch("/api/mail", { cache:"no-store" }).then(function(r){ return r.json(); }).then(function(j){
+      el("mailTag").textContent = j.ready ? "已启用" : "未配置";
+      el("mailTag").className = "tag" + (j.ready ? " on" : "");
+      el("mailFrom").textContent = j.masked || "—";
+      el("mailHost").textContent = j.ready ? ("经 " + (j.host || "") + ":" + (j.port || "") + (j.ssl ? " 加密" : "")) : "服务器自动识别";
+      if (j.addr && document.activeElement !== el("mailAddr")) el("mailAddr").value = j.addr;
+    }).catch(function(){});
+  }
+  el("btnMailSave").addEventListener("click", function(){
+    var a = el("mailAddr").value.trim(), p = el("mailPass").value.trim();
+    if (!a){ toast("先填发信邮箱"); return; }
+    var self = this; self.disabled = true;
+    post("/api/mail", { addr:a, pass:p, test:false }).then(function(j){
+      self.disabled = false;
+      toast(j.msg || (j.ok ? "已保存" : j.error || "失败"));
+      el("mailPass").value = "";
+      pullMail();
+    });
+  });
+  el("btnMailTest").addEventListener("click", function(){
+    var a = el("mailAddr").value.trim(), p = el("mailPass").value.trim();
+    if (!a){ toast("先填发信邮箱"); return; }
+    var self = this; self.disabled = true;
+    toast("正在发测试信…");
+    post("/api/mail", { addr:a, pass:p, test:true }).then(function(j){
+      self.disabled = false;
+      toast(j.msg || (j.ok ? "已发送" : j.error || "失败"));
+      el("mailPass").value = "";
+      pullMail();
+    });
+  });
+  el("btnMailOff").addEventListener("click", function(){
+    if (!confirm("关掉后新账号注册不再验证邮箱，确定？")) return;
+    post("/api/mail", { addr:"" }).then(function(j){ toast(j.msg || "已关闭"); pullMail(); });
+  });
+
+  function pullLog(){
+    fetch("/api/log", { cache:"no-store" }).then(function(r){ return r.json(); }).then(function(j){
+      var box = el("log");
+      box.textContent = j.log || "（空）";
+      box.scrollTop = box.scrollHeight;
+    }).catch(function(){});
+  }
+  el("btnLog").addEventListener("click", pullLog);
+
+  function pullAccess(){
+    fetch("/api/access", { cache:"no-store" }).then(function(r){ return r.json(); }).then(function(j){
+      if (!j || !j.key) return;
+      S.accessKey = j.key;
+      el("accessKey").value = j.key;
+    }).catch(function(){});
+  }
+  el("btnCopyKey").addEventListener("click", function(){
+    if (!S.accessKey){ toast("密钥还没读出来"); return; }
+    copyText(S.accessKey);
+  });
+  el("btnRotateKey").addEventListener("click", function(){
+    if (!confirm("重新生成后，所有旧链接和已保存密钥的设备都会立即失效。继续？")) return;
+    this.disabled = true;
+    var self = this;
+    post("/api/access", { action:"rotate" }).then(function(j){
+      self.disabled = false;
+      if (j && j.key){ S.accessKey = j.key; el("accessKey").value = j.key; toast("已生成新密钥，旧链接已失效"); }
+      else toast((j && j.msg) || "生成失败");
+    });
+  });
+
+  pull(); pullAcc(); pullAccess(); pullMaint();
+  setTimeout(pullLog, 300);
+  setTimeout(pullMail, 200);
+  setInterval(function(){ if (!document.hidden) pull(); }, 4000);
+  setInterval(function(){ if (!document.hidden) pullAcc(); }, 12000);
+  setInterval(function(){ if (!document.hidden) pullLog(); }, 20000);
+  setInterval(function(){ if (!document.hidden) pullMaint(); }, 8000);
+})();
+</script>
+</body>
+</html>
