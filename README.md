@@ -15,12 +15,12 @@
 - `config.example.json` —— 配置示例
 - `dist/sylva-3.1-full.zip` —— 一键下载的完整部署包（推荐给普通使用者）
 
-## 方式一：直接跑（macOS / Linux / Windows，最简单）
+## 方式一：直接跑（macOS，最简单）
 
 需要 Python 3.9 或更新版本，只用标准库。
 
 ```bash
-# 解压 sylva-3.1-full.zip，或 git clone 后进入目录
+# 在 Mac 上解压 sylva-3.1-full.zip，或 git clone 后进入目录
 cd sylva-3.1
 python3 server.py
 ```
@@ -46,8 +46,6 @@ http://127.0.0.1:8123/#k=<访问密钥>
 ```
 
 再启动服务，手机打开 `http://<这台电脑的局域网IP>:8123/#k=<访问密钥>`。
-
-Windows 上把 `python3` 换成 `python` 或 `py -3`，其余相同。
 
 ## 方式二：Mac 服务台 App（推荐 Mac 用户）
 

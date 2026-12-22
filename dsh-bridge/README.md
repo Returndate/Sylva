@@ -15,15 +15,9 @@
 需要 Node 22.15+ 或 24（内置 `zlib.zstdDecompressSync`）。如果系统没有 Node，可以用 DSH 自带的 Electron 运行时：
 
 ```bash
-# macOS / Linux（应用路径以实际安装为准）
+# macOS（应用路径以实际安装为准）
 ELECTRON_RUN_AS_NODE=1 "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
   dsh-bridge.js --server http://127.0.0.1:8123 --key <访问密钥> --token <松笺账号令牌>
-```
-
-```powershell
-# Windows
-$env:ELECTRON_RUN_AS_NODE = '1'
-& $env:DSH_NODE_EXECUTABLE dsh-bridge.js --server http://127.0.0.1:8123 --token <松笺账号令牌>
 ```
 
 也可以把地址和令牌写进 `~/.sylva-bridge.json`：
