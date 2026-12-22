@@ -2,7 +2,7 @@
 # 一次性：给 App 执行权限、去掉隔离标记、准备数据目录
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-APP="$HERE/DeepSeek Server.app"
+APP="$HERE/sylva-h.app"
 SUP="$HOME/Library/Application Support/DeepSeekServer"
 
 echo "==> 1/3 检查 python3"
@@ -14,7 +14,7 @@ fi
 python3 -V
 
 echo "==> 2/3 给 App 和 cloudflared 授权"
-chmod +x "$APP/Contents/MacOS/DeepSeekServer"
+chmod +x "$APP/Contents/MacOS/sylva-h"
 [ -f "$APP/Contents/Resources/cloudflared" ] && chmod +x "$APP/Contents/Resources/cloudflared"
 xattr -cr "$APP" 2>/dev/null || true
 xattr -d com.apple.quarantine "$APP/Contents/Resources/cloudflared" 2>/dev/null || true

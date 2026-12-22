@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>DeepSeek Server</string>
-  <key>CFBundleDisplayName</key><string>DeepSeek Server</string>
-  <key>CFBundleIdentifier</key><string>com.deepseek.server.gui</string>
+  <key>CFBundleName</key><string>sylva-h</string>
+  <key>CFBundleDisplayName</key><string>sylva-h</string>
+  <key>CFBundleIdentifier</key><string>com.sylva.h</string>
   <key>CFBundleVersion</key><string>1.0</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleExecutable</key><string>DeepSeekServer</string>
+  <key>CFBundleExecutable</key><string>sylva-h</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleSignature</key><string>????</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>

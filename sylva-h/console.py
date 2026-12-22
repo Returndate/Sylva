@@ -5,14 +5,14 @@ import json, os, re, shutil, socket, subprocess, sys, threading, time, ast, hash
 import urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VER = 14
+VER = 15
 RES = os.path.dirname(os.path.abspath(__file__))
 IS_MAC = sys.platform == "darwin"
 SUPPORT = (os.path.expanduser("~/Library/Application Support/DeepSeekServer") if IS_MAC
            else os.path.join(os.environ.get("TEMP", "/tmp"), "DeepSeekServer"))
 CFG = os.path.join(SUPPORT, "config.json")
 UI_PORT = int(os.environ.get("UI_PORT", "8899"))
-FILES = ("console.py", "dashboard.html", "server.py", "index.html", "sylva.html", "logo.png", "bclm", "cloudflared", ".sync_token")
+FILES = ("console.py", "dashboard.html", "server.py", "sylva.html", "index.html", "logo.png", "bclm", "cloudflared", ".sync_token")
 BAK_DIR = os.path.join(SUPPORT, "_update_bak")
 MAX_DL = 60 * 1024 * 1024
 
@@ -455,7 +455,7 @@ def download(url):
         raise ValueError("只认 http/https 链接")
     last = None
     for try_url in _mirrors(url):
-        req = urllib.request.Request(try_url, headers={"User-Agent": "DeepSeekServer/update"})
+        req = urllib.request.Request(try_url, headers={"User-Agent": "sylva-h/update"})
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
                 data = r.read(MAX_DL + 1)
@@ -494,8 +494,8 @@ def update_apply(url):
             # 链接没有文件名时按内容猜：py 看语法、html 看开头
             text = data[:64].lstrip()
             if text.startswith(b"<!DOCTYPE") or text.startswith(b"<html") or text.startswith(b"<meta"):
-                base = "index.html"
-                skipped.append("猜成 index.html（链接没有文件名）")
+                base = "sylva.html"
+                skipped.append("猜成 sylva.html（链接没有文件名）")
             elif text.startswith(b"#!") or b"import " in data[:200] or b"def " in data[:200]:
                 base = "server.py"
                 skipped.append("猜成 server.py（链接没有文件名）")
@@ -504,7 +504,7 @@ def update_apply(url):
         items.append((base, data))
 
     if not items:
-        raise ValueError("链接里没有能更新的文件（只认 server.py / sylva.html / index.html / dashboard.html / console.py / logo.png）")
+        raise ValueError("链接里没有能更新的文件（只认 server.py / sylva.html / dashboard.html / console.py / logo.png）")
 
     # 先全部校验，再统一落盘，避免改一半
     staged = []

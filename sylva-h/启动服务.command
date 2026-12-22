@@ -16,7 +16,7 @@ fi
 IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1")
 
 echo "======================================"
-echo " DeepSeek 本地服务"
+echo " sylva-h 本地服务"
 echo " 本机打开： http://127.0.0.1:8123/"
 echo " 手机/其他设备： http://$IP:8123/"
 echo

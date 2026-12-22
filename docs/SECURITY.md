@@ -67,7 +67,7 @@
 
 ## 六、自部署清单
 
-1. 服务器装 Python 3.9+，把 `server.py`、`index.html`、`logo.png` 放到同一目录。
+1. 服务器装 Python 3.9+，把 `server.py`、`sylva.html`、`logo.png` 放到同一目录。
 2. 复制 `config.example.json` 为 `config.json`，按需修改端口、`host`、`allowed_origins`、`force_https`。
 3. 启动 `python3 server.py`，记下自动生成的 `access.json` 里的密钥。
 4. 前面挂 HTTPS：Caddy / nginx 反向代理，或 `cloudflared tunnel --url http://127.0.0.1:8123`。

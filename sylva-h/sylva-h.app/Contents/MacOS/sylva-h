@@ -2,18 +2,18 @@
 # 启动器：把包里的文件铺到运行目录（包里更新才覆盖），再用运行目录那份起控制台
 cd "$(dirname "$0")/../Resources" || exit 1
 URL="http://127.0.0.1:8899"
-VER=14
+VER=15
 SUP="$HOME/Library/Application Support/DeepSeekServer"
 
 PY=/usr/bin/python3
 [ -x "$PY" ] || PY="$(command -v python3)"
 if [ -z "$PY" ] || [ ! -x "$PY" ]; then
-  osascript -e 'display dialog "没有找到 python3。请在终端运行： xcode-select --install  装好后重新打开本应用。" with title "DeepSeek Server" buttons {"好"}'
+  osascript -e 'display dialog "没有找到 python3。请在终端运行： xcode-select --install  装好后重新打开本应用。" with title "sylva-h" buttons {"好"}'
   exit 1
 fi
 
 mkdir -p "$SUP"
-for f in console.py dashboard.html server.py index.html logo.png bclm; do
+for f in console.py dashboard.html server.py sylva.html logo.png bclm; do
   [ -f "$PWD/$f" ] || continue
   if [ ! -f "$SUP/$f" ] || [ "$PWD/$f" -nt "$SUP/$f" ]; then
     cp -p "$PWD/$f" "$SUP/$f" 2>/dev/null

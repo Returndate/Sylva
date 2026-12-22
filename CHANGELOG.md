@@ -1,5 +1,13 @@
 # 更新记录
 
+## v3.1（2026-12-22）
+
+- 前端文件全项目统一改名为 `sylva.html`（服务端根路径、Mac 更新白名单、App 资源、文档、部署包）；旧名 `index.html` 仅保留服务端兜底。
+- Mac 端更名为 **sylva-h**：目录 `mac-deploy/` → `sylva-h/`，App `DeepSeek Server.app` → `sylva-h.app`，可执行文件 `sylva-h`，Bundle ID `com.sylva.h`，服务台标题改为「sylva-h 服务台」，安装/启动/打包脚本同步更名；数据目录仍沿用 `~/Library/Application Support/DeepSeekServer`，老账号数据不受影响。
+- Mac 服务台版本升到 15；打开新 App 时会自动停掉旧控制台并以新版重启，同时启动的唯一服务会监听 `0.0.0.0:8123`。
+- 打包 `dist/sylva-3.1-full.zip` 与 `dist/sylva-3.1-mac-update.zip`；README 与 Mac 部署说明同步更新。
+
+
 ## v3.0（2026-12-22）
 
 按需求回退界面与其他非必要改动，只保留：

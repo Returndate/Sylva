@@ -14,7 +14,7 @@ from email.utils import formataddr
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote, quote
 
-VER = "2.9"
+VER = "3.1"
 BUILT = "2026-12-22"
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -1150,7 +1150,7 @@ class H(BaseHTTPRequestHandler):
                 return
 
         if path == "/":
-            path = "/index.html"
+            path = "/sylva.html"
         if path == "/version":
             return self.send(200, {"app": "deepseek-web", "ver": VER, "built": BUILT, "pid": os.getpid()})
         if path == "/ping":
@@ -1305,9 +1305,9 @@ class H(BaseHTTPRequestHandler):
         if posixpath.splitext(rel)[1].lower() not in SAFE_EXT:
             return self.send(404, {"error": "not found"})
         full = os.path.realpath(os.path.join(ROOT, rel))
-        # 主文件 index.html；sylva.html 作为过渡兜底
-        if rel in ("index.html", "sylva.html") and not os.path.isfile(full):
-            alt = "sylva.html" if rel == "index.html" else "index.html"
+        # 主文件 sylva.html；旧名 index.html 作为兼容兜底
+        if rel in ("sylva.html", "index.html") and not os.path.isfile(full):
+            alt = "index.html" if rel == "sylva.html" else "sylva.html"
             altfull = os.path.realpath(os.path.join(ROOT, alt))
             if os.path.isfile(altfull):
                 full = altfull
